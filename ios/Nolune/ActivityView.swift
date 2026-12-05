@@ -191,6 +191,24 @@ private struct CommandStep: View {
 			}
 			.buttonStyle(.plain)
 			if open { details }
+			pictureStrip
+		}
+	}
+
+	/// What the command showed nolune (`nolune view`), seen with the steps without opening the command.
+	@ViewBuilder private var pictureStrip: some View {
+		let urls = (result?.pictures ?? []).compactMap(context.url)
+		if !urls.isEmpty {
+			ScrollView(.horizontal, showsIndicators: false) {
+				HStack(spacing: 6) {
+					ForEach(Array(urls.enumerated()), id: \.offset) { _, url in
+						Link(destination: url) {
+							RemotePicture(url: url)
+								.frame(height: 120)
+						}
+					}
+				}
+			}
 		}
 	}
 
@@ -258,20 +276,6 @@ private struct CommandStep: View {
 					.frame(maxWidth: .infinity, alignment: .leading)
 			}
 			.frame(maxHeight: 260)
-			if let pictures = result?.pictures, !pictures.isEmpty {
-				ScrollView(.horizontal, showsIndicators: false) {
-					HStack(spacing: 8) {
-						ForEach(Array(pictures.enumerated()), id: \.offset) { _, picture in
-							if let url = context.url(picture) {
-								Link(destination: url) {
-									RemotePicture(url: url)
-										.frame(height: 120)
-								}
-							}
-						}
-					}
-				}
-			}
 		}
 		.padding(10)
 		.background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(palette.muted.opacity(0.5)))

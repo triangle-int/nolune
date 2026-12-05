@@ -95,14 +95,14 @@
 							? 'text-warning'
 							: 'text-muted-foreground'
 				)}>{output || (status === 'running' ? m.steps.noOutputYet : m.steps.noOutput)}</pre>
-			{#if result?.pictures.length}
-				<!-- What the command showed the agent with `nolune view`, a gallery of its own. -->
-				<div data-media-group class="flex flex-wrap gap-1.5 border-t px-3 py-2">
-					{#each result.pictures as picture (picture.id)}
-						<PictureButton {conversationId} {picture} />
-					{/each}
-				</div>
-			{/if}
 		</div>
 	</Collapsible.Content>
+	{#if result?.pictures.length}
+		<!-- What the command showed the agent with `nolune view`: seen with the steps, without opening the command. -->
+		<div data-media-group class="mt-1.5 mb-1 flex flex-wrap gap-1.5">
+			{#each result.pictures as picture (picture.id)}
+				<PictureButton {conversationId} {picture} maxHeight={128} />
+			{/each}
+		</div>
+	{/if}
 </Collapsible.Root>
