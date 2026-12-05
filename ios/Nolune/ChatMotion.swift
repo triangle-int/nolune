@@ -40,6 +40,12 @@ final class Arrivals {
 		return .received
 	}
 
+	/// An entry's keys and its reply's parts', for what was there when the chat loaded.
+	nonisolated static func keys(_ entry: Entry) -> [String] {
+		if case .reply(let reply) = entry { return [entry.id] + reply.parts.map(\.id) }
+		return [key(entry)]
+	}
+
 	/// The identity a message keeps from waiting in line to being in the transcript, so it arrives once.
 	nonisolated static func key(_ message: ChatMessage) -> String {
 		"message:\(message.id)"
@@ -100,7 +106,46 @@ private struct Arrival: ViewModifier {
 	}
 }
 
+/// The typing bubble becoming the reply's first words: the text's bubble opens out from the typing
+/// bubble's size, at the same corner, and its words fade in. As `grow` does on the web.
+private struct Growth: ViewModifier {
+	@Environment(\.accessibilityReduceMotion) private var reduceMotion
+	let id: String
+	let arrivals: Arrivals
+	@State private var grown: Bool
+
+	init(id: String, arrivals: Arrivals) {
+		self.id = id
+		self.arrivals = arrivals
+		_grown = State(initialValue: !arrivals.isNew(id))
+	}
+
+	func body(content: Content) -> some View {
+		content
+			.opacity(grown ? 1 : 0)
+			.mask(alignment: .topLeading) {
+				GeometryReader { size in
+					RoundedRectangle(cornerRadius: 22, style: .continuous)
+						.frame(
+							width: grown || reduceMotion ? size.size.width : min(TypingBubble.size.width, size.size.width),
+							height: grown || reduceMotion ? size.size.height : min(TypingBubble.size.height, size.size.height)
+						)
+				}
+			}
+			.onAppear {
+				guard !grown else { return }
+				arrivals.arrived(id)
+				withAnimation(reduceMotion ? .easeOut(duration: 0.18) : .timingCurve(0.22, 1, 0.36, 1, duration: 0.38)) { grown = true }
+			}
+	}
+}
+
 extension View {
+	/// Opens out of the typing bubble the first time it shows after the chat loaded.
+	func growth(_ id: String, in arrivals: Arrivals) -> some View {
+		modifier(Growth(id: id, arrivals: arrivals))
+	}
+
 	/// Moves in as Messages does the first time it shows after the chat loaded.
 	func arrival(_ id: String, from side: ArrivalSide, in arrivals: Arrivals) -> some View {
 		modifier(Arrival(id: id, side: side, arrivals: arrivals))
@@ -111,6 +156,9 @@ extension View {
 /// two small circles, that pops in from its corner. The web draws the same (TypingBubble.svelte),
 /// and moves messages in as Arrival does (arrivals.ts): keep the two alike.
 struct TypingBubble: View {
+	/// What a reply's bubble grows from.
+	static let size = CGSize(width: 64, height: 44)
+
 	@Environment(\.accessibilityReduceMotion) private var reduceMotion
 	@State private var shown = false
 	/// On the left for nolune, on the right for people in the family.
@@ -131,7 +179,7 @@ struct TypingBubble: View {
 				.frame(height: 44)
 				.background(Capsule(style: .continuous).fill(fill))
 		}
-		.padding(trailing ? .trailing : .leading, 6)
+		// The tail hangs out past the edge, so the bubble lines up with the messages' and replies'.
 		.padding(.bottom, 6)
 		.scaleEffect(shown || reduceMotion ? 1 : 0.4, anchor: trailing ? .bottomTrailing : .bottomLeading)
 		.opacity(shown ? 1 : 0)

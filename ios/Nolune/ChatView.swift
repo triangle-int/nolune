@@ -45,7 +45,8 @@ struct ChatView: View {
 			preferences: preferences,
 			results: chat.state.results,
 			toolOutput: chat.state.toolOutput,
-			running: chat.state.running
+			running: chat.state.running,
+			arrivals: arrivals
 		)
 	}
 
@@ -102,7 +103,7 @@ struct ChatView: View {
 			}
 			.onChange(of: chat.state.loaded) { loaded in
 				guard loaded else { return }
-				arrivals.seed(chat.state.entries.map(Arrivals.key) + chat.state.queued.map(Arrivals.key))
+				arrivals.seed(chat.state.entries.flatMap(Arrivals.keys) + chat.state.queued.map(Arrivals.key))
 			}
 			.overlay(alignment: .bottom) {
 				if away, !following {
@@ -256,6 +257,8 @@ struct ChatContext {
 	let results: [String: CommandResult]
 	let toolOutput: ToolOutput?
 	let running: Bool
+	/// What arrived since the chat opened (ChatMotion).
+	let arrivals: Arrivals
 
 	/// Where a reply's links and pictures lead: the copies nolune kept of them.
 	func links(_ media: [String: ChatMedia]) -> MarkdownLinks {
@@ -443,6 +446,7 @@ struct PersonPicture: View {
 
 /// nolune's reply: its text and its work, then copying it, and its usage for the technical.
 private struct ReplyView: View {
+	@Environment(\.palette) private var palette
 	let reply: Reply
 	let context: ChatContext
 	let last: Bool
@@ -453,8 +457,13 @@ private struct ReplyView: View {
 				.frame(width: 24, height: 24)
 			ForEach(Array(reply.parts.enumerated()), id: \.element.id) { index, part in
 				switch part {
-				case .text(_, let text, let media, _):
+				case .text(let key, let text, let media, _):
+					// In a bubble like a message's, that grows out of the typing bubble (TypingBubble.svelte too).
 					MarkdownView(text: text, links: context.links(media))
+						.padding(.horizontal, 16)
+						.padding(.vertical, 10)
+						.background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(palette.bubble))
+						.growth(key, in: context.arrivals)
 				case .activity(let activity):
 					ActivityView(
 						activity: activity,

@@ -3,6 +3,9 @@ import type { Attachment } from 'svelte/attachments';
 /** Where something arrives from: people's messages from the composer, the rest on the left. */
 export type ArrivalSide = 'sent' | 'received';
 
+/** The typing bubble's own size (TypingBubble.svelte), that a reply's bubble grows from. */
+const TYPING_BUBBLE = { width: 64, height: 44 };
+
 /** A small overshoot, like Messages' send. */
 const SPRING = 'cubic-bezier(0.34, 1.45, 0.64, 1)';
 
@@ -47,6 +50,41 @@ export class Arrivals {
 			}
 			const animation = this.#animate(node, side);
 			animation.currentTime = elapsed;
+		};
+	}
+
+	/**
+	 * The typing bubble becoming the reply's first words: the text's bubble opens out from the
+	 * typing bubble's size, at the same corner, the first time its key shows after the chat loaded.
+	 */
+	grow(key: string): Attachment<HTMLElement> {
+		return (node) => {
+			const fresh = this.isNew(key);
+			this.#known.add(key);
+			if (!fresh || typeof node.animate !== 'function') return;
+			if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+				node.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 180, easing: 'ease-out' });
+				return;
+			}
+			const { width, height } = node.getBoundingClientRect();
+			const right = Math.max(0, width - TYPING_BUBBLE.width);
+			const bottom = Math.max(0, height - TYPING_BUBBLE.height);
+			node.animate(
+				[
+					{ clipPath: `inset(0 ${right}px ${bottom}px 0 round 22px)` },
+					{ clipPath: 'inset(0 0 0 0 round 22px)' }
+				],
+				{ duration: 380, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' }
+			);
+			const text = node.firstElementChild;
+			if (text instanceof HTMLElement) {
+				text.animate([{ opacity: 0 }, { opacity: 1 }], {
+					duration: 260,
+					delay: 80,
+					easing: 'ease-out',
+					fill: 'backwards'
+				});
+			}
 		};
 	}
 

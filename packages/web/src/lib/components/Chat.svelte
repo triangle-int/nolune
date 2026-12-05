@@ -252,7 +252,9 @@
 		if (!chat.loaded) return;
 		untrack(() =>
 			arrivals.seed([
-				...entries.map((entry) => entry.key),
+				...entries.flatMap((entry) =>
+					entry.type === 'reply' ? [entry.key, ...entry.parts.map((part) => part.key)] : [entry.key]
+				),
 				...chat.queued.map((message) => messageKey(message.id))
 			])
 		);
@@ -760,10 +762,16 @@
 		{@render assistant(last ? mood : undefined, last ? step?.label : undefined)}
 		{#each r.parts as part, i (part.key)}
 			{#if part.type === 'text'}
-				<Markdown
-					text={part.text}
-					media={{ conversationId: conversation.id, media: part.media, pending: part.pending }}
-				/>
+				<!-- In a bubble like a message's, that grows out of the typing bubble (ChatMotion.swift too). -->
+				<div
+					class="w-fit max-w-full min-w-0 rounded-[22px] bg-bubble px-4 py-2.5"
+					{@attach arrivals.grow(part.key)}
+				>
+					<Markdown
+						text={part.text}
+						media={{ conversationId: conversation.id, media: part.media, pending: part.pending }}
+					/>
+				</div>
 			{:else}
 				<Activity
 					conversationId={conversation.id}

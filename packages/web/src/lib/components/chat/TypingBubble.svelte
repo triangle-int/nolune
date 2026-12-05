@@ -11,11 +11,16 @@
 </script>
 
 <!--
+	The tail hangs out past the edge, so the bubble lines up with the messages' and replies' bubbles.
 	Messages' typing bubble: three dots that rise and brighten in turn, in a bubble with a tail of
 	two small circles, popping in from its corner. The iOS app draws the same (ChatMotion.swift).
 -->
 <div
-	class={cn('bubble relative w-fit pb-1.5', side === 'end' ? 'end pr-1.5' : 'pl-1.5', className)}
+	class={cn(
+		'bubble relative w-fit pb-1.5',
+		side === 'end' ? 'end -mr-1.5 pr-1.5' : '-ml-1.5 pl-1.5',
+		className
+	)}
 	aria-hidden="true"
 >
 	<span
