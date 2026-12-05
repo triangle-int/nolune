@@ -85,18 +85,18 @@ private struct Arrival: ViewModifier {
 	}
 
 	private var scale: CGFloat {
-		side == .sent ? 0.55 : 0.9
+		side == .sent ? 0.6 : 0.97
 	}
 
 	private var rise: CGFloat {
-		side == .sent ? 36 : 10
+		side == .sent ? 32 : 10
 	}
 
 	/// Messages' send: quick, with a small overshoot.
 	private var spring: Animation {
 		side == .sent
 			? .interpolatingSpring(mass: 1, stiffness: 260, damping: 19)
-			: .spring(response: 0.42, dampingFraction: 0.82)
+			: .spring(response: 0.34, dampingFraction: 0.86)
 	}
 }
 
@@ -108,7 +108,8 @@ extension View {
 }
 
 /// Messages' typing bubble: three dots that rise and brighten in turn, in a bubble with a tail of
-/// two small circles, that pops in from its corner.
+/// two small circles, that pops in from its corner. The web draws the same (TypingBubble.svelte),
+/// and moves messages in as Arrival does (arrivals.ts): keep the two alike.
 struct TypingBubble: View {
 	@Environment(\.accessibilityReduceMotion) private var reduceMotion
 	@State private var shown = false
@@ -126,8 +127,8 @@ struct TypingBubble: View {
 				.frame(width: 13, height: 13)
 				.offset(x: trailing ? 1 : -1, y: 1)
 			dots
-				.padding(.horizontal, 13)
-				.padding(.vertical, 12)
+				.padding(.horizontal, 16)
+				.frame(height: 44)
 				.background(Capsule(style: .continuous).fill(fill))
 		}
 		.padding(trailing ? .trailing : .leading, 6)
@@ -139,32 +140,35 @@ struct TypingBubble: View {
 		}
 	}
 
+	@Environment(\.palette) private var palette
+
 	private var fill: Color {
-		Color(uiColor: .systemGray5)
+		palette.bubble
 	}
 
 	private var dots: some View {
 		TimelineView(.animation(minimumInterval: 1 / 30, paused: reduceMotion)) { timeline in
 			let time = timeline.date.timeIntervalSinceReferenceDate
-			HStack(spacing: 5) {
+			HStack(spacing: 4) {
 				ForEach(0..<3, id: \.self) { index in
 					let lift = reduceMotion ? 0.5 : Self.lift(time: time, index: index)
 					Circle()
-						.fill(Color(uiColor: .systemGray))
+						.fill(palette.mutedForeground)
 						.frame(width: 8, height: 8)
 						.opacity(0.45 + 0.55 * lift)
-						.offset(y: -3 * lift)
+						.offset(y: -4 * lift)
 				}
 			}
 		}
 	}
 
-	/// 0 to 1 and back for each dot in turn, then a rest, every 1.2 seconds.
+	/// 0 to 1 and back for each dot in turn, then a rest, every 1.2 seconds, 0.15 seconds apart: the
+	/// web's `bounce` (TypingBubble.svelte), which peaks at 30% and rests from 60%.
 	static func lift(time: TimeInterval, index: Int) -> Double {
 		let period = 1.2
-		let phase = (time / period - Double(index) * 0.15).truncatingRemainder(dividingBy: 1)
-		let progress = (phase < 0 ? phase + 1 : phase) / 0.45
+		let phase = (time - Double(index) * 0.15) / period
+		let progress = (phase - phase.rounded(.down)) / 0.6
 		guard progress < 1 else { return 0 }
-		return sin(progress * .pi)
+		return (1 - cos(progress * 2 * .pi)) / 2
 	}
 }

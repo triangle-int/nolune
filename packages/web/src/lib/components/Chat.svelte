@@ -70,6 +70,8 @@
 	import { planLimits, usedPercent } from '$lib/usage-format';
 	import RenameChatDialog from './chat/RenameChatDialog.svelte';
 	import TypingIndicator from './chat/TypingIndicator.svelte';
+	import TypingBubble from './chat/TypingBubble.svelte';
+	import { Arrivals, messageKey } from '$lib/arrivals';
 	import PageHeader from './PageHeader.svelte';
 	import Rich from './Rich.svelte';
 	import TypedText from './TypedText.svelte';
@@ -242,6 +244,19 @@
 	});
 
 	const entries = $derived(buildTranscript(chat.messages, chat.live, chat.running, chat.memory));
+
+	/** What arrived since the chat loaded, to move in as Messages does. */
+	const arrivals = new Arrivals();
+	// Before the first snapshot's entries are in the page, so they show without moving.
+	$effect.pre(() => {
+		if (!chat.loaded) return;
+		untrack(() =>
+			arrivals.seed([
+				...entries.map((entry) => entry.key),
+				...chat.queued.map((message) => messageKey(message.id))
+			])
+		);
+	});
 	/** The newest entry, past what the note-taker saved after it. */
 	const newest = $derived(entries.findLast((entry) => entry.type !== 'memory'));
 
@@ -670,6 +685,7 @@
 </script>
 
 {#snippet humanBubble(
+	key: string,
 	sender: { id: string | null; name: string },
 	body: string,
 	files: DisplayAttachment[],
@@ -678,7 +694,11 @@
 	{@const senderName = sender.name}
 	<!-- By id: the name is the one it was sent with, which may not be theirs any more. -->
 	{@const mine = sender.id === me}
-	<div data-media-group class="group/human flex flex-col items-end gap-1">
+	<div
+		data-media-group
+		class="group/human flex flex-col items-end gap-1"
+		{@attach arrivals.arrive(key, 'sent')}
+	>
 		{#if !mine || pending}
 			<div class="flex items-center gap-1.5 px-1 text-xs text-muted-foreground">
 				{#if pending}
@@ -732,7 +752,11 @@
 	{@const copyable = replyText(r)}
 	{@const miss = prefs.technical ? replyMiss(r) : null}
 	{@const tail = r.parts.at(-1)}
-	<div data-media-group class="group/reply relative flex flex-col gap-3">
+	<div
+		data-media-group
+		class="group/reply relative flex flex-col gap-3"
+		{@attach arrivals.arrive(r.key, 'received')}
+	>
 		{@render assistant(last ? mood : undefined, last ? step?.label : undefined)}
 		{#each r.parts as part, i (part.key)}
 			{#if part.type === 'text'}
@@ -753,9 +777,10 @@
 		{/each}
 
 		{#if r.live && (!tail || (tail.type === 'text' && chat.live.every((b) => !b)))}
-			<span class="my-1 block size-3.5 animate-pulse rounded-full bg-foreground" role="status">
+			<div role="status">
+				<TypingBubble />
 				<span class="sr-only">{m.chat.working}</span>
-			</span>
+			</div>
 		{/if}
 
 		{#if r.stopReasons.includes('max_tokens')}
@@ -951,13 +976,17 @@
 			{#each entries as entry (entry.key)}
 				{#if entry.type === 'human'}
 					{@render humanBubble(
+						entry.key,
 						{ id: entry.message.senderId, name: entry.message.senderName },
 						entry.message.text,
 						entry.message.attachments,
 						false
 					)}
 				{:else if entry.type === 'trigger'}
-					<div class="rounded-2xl border px-4 py-3 text-sm">
+					<div
+						class="rounded-2xl border px-4 py-3 text-sm"
+						{@attach arrivals.arrive(entry.key, 'received')}
+					>
 						<div class="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
 							<ClockIcon class="size-3.5" />
 							{m.chat.automation(entry.message.title)}
@@ -965,7 +994,10 @@
 						<div class="mt-1.5 leading-relaxed whitespace-pre-wrap">{entry.message.text}</div>
 					</div>
 				{:else if entry.type === 'agent_message'}
-					<div class="rounded-2xl border px-4 py-3 text-sm">
+					<div
+						class="rounded-2xl border px-4 py-3 text-sm"
+						{@attach arrivals.arrive(entry.key, 'received')}
+					>
 						<div class="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
 							<BotIcon class="size-3.5" />
 							{m.chat.fromNolune(entry.message.title)}
@@ -973,7 +1005,10 @@
 						<div class="mt-1.5 leading-relaxed whitespace-pre-wrap">{entry.message.text}</div>
 					</div>
 				{:else if entry.type === 'task_result'}
-					<Collapsible.Root class="rounded-2xl border px-4 py-2.5 text-sm">
+					<Collapsible.Root
+						class="rounded-2xl border px-4 py-2.5 text-sm"
+						{@attach arrivals.arrive(entry.key, 'received')}
+					>
 						<Collapsible.Trigger
 							class="group/result flex w-full min-w-0 items-center gap-1.5 text-left text-xs font-medium text-muted-foreground hover:text-foreground"
 						>
@@ -999,7 +1034,10 @@
 				{:else if entry.type === 'memory'}
 					<MemoryLook look={entry.look} slug={page.params.slug ?? ''} />
 				{:else if entry.type === 'compaction'}
-					<Collapsible.Root class="rounded-2xl border px-4 py-2.5 text-sm">
+					<Collapsible.Root
+						class="rounded-2xl border px-4 py-2.5 text-sm"
+						{@attach arrivals.arrive(entry.key, 'received')}
+					>
 						<Collapsible.Trigger
 							disabled={entry.live}
 							class="group/summary flex w-full min-w-0 items-center gap-1.5 text-left text-xs font-medium text-muted-foreground hover:text-foreground"
@@ -1066,6 +1104,7 @@
 			{#each chat.queued as message (message.id)}
 				{#if message.kind === 'human'}
 					{@render humanBubble(
+						messageKey(message.id),
 						{ id: message.senderId, name: message.senderName },
 						message.text,
 						message.attachments,
