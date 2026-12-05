@@ -6,14 +6,13 @@
 	interface Props {
 		conversationId: string;
 		picture: DisplayPicture;
+		/** How tall it's shown at most; the viewer shows it full size. */
+		maxHeight?: number;
 	}
 
-	let { conversationId, picture }: Props = $props();
+	let { conversationId, picture, maxHeight = 192 }: Props = $props();
 
 	const { m } = getI18n();
-
-	/** Pictures in the chat are at most this tall; the viewer shows them full size. */
-	const MAX_HEIGHT = 192;
 
 	const url = $derived(
 		resolve('/api/c/[id]/media/[mediaId]', { id: conversationId, mediaId: picture.id })
@@ -22,7 +21,7 @@
 	/** The size it's shown at, so the chat doesn't jump while it loads. */
 	const size = $derived.by(() => {
 		if (!picture.width || !picture.height) return {};
-		const scale = Math.min(1, MAX_HEIGHT / picture.height);
+		const scale = Math.min(1, maxHeight / picture.height);
 		return {
 			width: Math.round(picture.width * scale),
 			height: Math.round(picture.height * scale)
@@ -45,6 +44,7 @@
 		{...size}
 		loading="lazy"
 		decoding="async"
-		class="block h-auto max-h-48 max-w-full bg-muted"
+		style:max-height="{maxHeight}px"
+		class="block h-auto max-w-full bg-muted"
 	/>
 </button>
