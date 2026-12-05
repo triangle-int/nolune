@@ -7,6 +7,7 @@ import { Marked } from 'marked';
 import { copyText } from './clipboard';
 import { formatBytes } from './format';
 import type { I18n, Messages } from './i18n';
+import { mathExtension, typeset } from './math';
 
 /** A Lucide icon as markup, for the buttons and cards inside rendered HTML. */
 function iconSvg(node: IconNode, size: number, className?: string): string {
@@ -102,7 +103,23 @@ function words(): Pick<I18n, 'intl' | 'm'> {
 	return language;
 }
 
-const marked = new Marked({
+/**
+ * Typeset formulas, set only while renderMarkdown parses. KaTeX lays formulas out with inline
+ * styles, which SANITIZE forbids, so the parse leaves an empty placeholder for each formula and
+ * the KaTeX HTML goes in after sanitizing. Its styles are KaTeX's own sizes and checked colors,
+ * never text from the reply (see typeset).
+ */
+let formulas: string[] | undefined;
+
+const marked = new Marked(
+	mathExtension((tex, display) => {
+		if (!formulas) throw new Error('renderMarkdown collects formulas while parsing');
+		formulas.push(typeset(tex, display));
+		// A span even for display math, which can sit in a paragraph: KaTeX's display is a block.
+		return `<span data-math="${formulas.length - 1}"></span>`;
+	})
+);
+marked.use({
 	gfm: true,
 	renderer: {
 		// Code blocks get a header with the language and a copy button, like ChatGPT.
@@ -148,6 +165,8 @@ const marked = new Marked({
 	}
 });
 
+const MATH_PLACEHOLDER = /<span data-math="(\d+)"><\/span>/g;
+
 const SANITIZE = {
 	ADD_ATTR: ['target'],
 	// Nothing in a reply may load from another site without a click, since the URL could carry
@@ -185,11 +204,15 @@ export function renderMarkdown(
 	}
 	context = media;
 	language = lang;
+	const rendered: string[] = (formulas = []);
 	try {
-		return DOMPurify.sanitize(marked.parse(text, { async: false }), SANITIZE);
+		const html = DOMPurify.sanitize(marked.parse(text, { async: false }), SANITIZE);
+		// A placeholder written into the reply as HTML can only repeat one of its own formulas.
+		return html.replace(MATH_PLACEHOLDER, (placeholder, index) => rendered[index] ?? placeholder);
 	} finally {
 		context = undefined;
 		language = undefined;
+		formulas = undefined;
 	}
 }
 

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import 'katex/dist/katex.min.css';
 	import { getI18n } from '$lib/i18n';
 	import { codeCopyButtons, renderMarkdown, type MediaContext } from '$lib/markdown';
 	import { cn } from '$lib/utils';
