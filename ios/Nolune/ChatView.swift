@@ -21,6 +21,10 @@ struct ChatView: View {
 	@State private var renaming = false
 	@State private var newTitle = ""
 	@State private var deleting = false
+	/// What arrived since the chat opened, to move in as Messages does (ChatMotion).
+	@State private var arrivals = Arrivals()
+	/// Messages and replies shown, to glide to a new one rather than jump.
+	@State private var count = 0
 
 	private static let bottom = "bottom"
 
@@ -65,8 +69,9 @@ struct ChatView: View {
 							Task { await chat.undo(change) }
 						}
 						.equatable()
+						.arrival(Arrivals.key(entry), from: Arrivals.side(entry), in: arrivals)
 					}
-					ChatTail(chat: chat, context: context)
+					ChatTail(chat: chat, context: context, arrivals: arrivals)
 					Color.clear
 						.frame(height: 1)
 						.id(Self.bottom)
@@ -86,7 +91,18 @@ struct ChatView: View {
 			// Scrolling to read stops following the reply; letting go at the newest message follows again.
 			.modifier(Scrolling(began: { following = false }, ended: { if !away { following = true } }))
 			.onChange(of: chat.revision) { _ in
-				if following { proxy.scrollTo(Self.bottom, anchor: .bottom) }
+				let shown = chat.state.entries.count + chat.state.queued.count
+				defer { count = shown }
+				guard following else { return }
+				if shown != count, chat.state.loaded, count > 0 {
+					withAnimation(.spring(response: 0.4, dampingFraction: 0.9)) { proxy.scrollTo(Self.bottom, anchor: .bottom) }
+				} else {
+					proxy.scrollTo(Self.bottom, anchor: .bottom)
+				}
+			}
+			.onChange(of: chat.state.loaded) { loaded in
+				guard loaded else { return }
+				arrivals.seed(chat.state.entries.map(Arrivals.key) + chat.state.queued.map(Arrivals.key))
 			}
 			.overlay(alignment: .bottom) {
 				if away, !following {
@@ -449,7 +465,8 @@ private struct ReplyView: View {
 				}
 			}
 			if reply.live, waiting {
-				WorkingDots()
+				TypingBubble()
+					.accessibilityElement()
 					.accessibilityLabel(Text("nolune is working"))
 			}
 			if reply.stopReasons.contains("max_tokens") {
@@ -503,24 +520,6 @@ private struct ReplyView: View {
 enum Tokens {
 	static func format(_ count: Int) -> String {
 		count.formatted(.number.notation(.compactName).precision(.significantDigits(1...2)))
-	}
-}
-
-/// Three dots that pulse while nolune is about to write.
-private struct WorkingDots: View {
-	@State private var on = false
-
-	var body: some View {
-		HStack(spacing: 4) {
-			ForEach(0..<3, id: \.self) { index in
-				Circle()
-					.fill(Color.secondary)
-					.frame(width: 6, height: 6)
-					.opacity(on ? 1 : 0.3)
-					.animation(.easeInOut(duration: 0.6).repeatForever().delay(Double(index) * 0.2), value: on)
-			}
-		}
-		.onAppear { on = true }
 	}
 }
 
@@ -684,6 +683,7 @@ private struct SummaryCard: View {
 private struct ChatTail: View {
 	@ObservedObject var chat: Conversation
 	let context: ChatContext
+	let arrivals: Arrivals
 
 	var body: some View {
 		let state = chat.state
@@ -721,6 +721,7 @@ private struct ChatTail: View {
 				.foregroundStyle(.secondary)
 			}
 			.frame(maxWidth: .infinity, alignment: .trailing)
+			.arrival(Arrivals.key(message), from: .sent, in: arrivals)
 		}
 		let typing = state.typing.filter { $0.id != context.me }
 		if !typing.isEmpty {
@@ -733,8 +734,10 @@ private struct ChatTail: View {
 				Text(Self.typing(typing.map(\.name)))
 					.font(.caption)
 					.foregroundStyle(.secondary)
-				WorkingDots()
+				TypingBubble(trailing: true)
+					.accessibilityHidden(true)
 			}
+			.transition(.opacity)
 		}
 		if let error = state.error, !state.running {
 			VStack(alignment: .leading, spacing: 8) {
