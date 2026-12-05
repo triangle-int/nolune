@@ -63,6 +63,7 @@ private struct MarkdownBlockView: View, Equatable {
 	let block: MarkdownBlock
 	let links: MarkdownLinks
 	let depth: Int
+	@Environment(\.openURL) private var openURL
 
 	static func == (a: MarkdownBlockView, b: MarkdownBlockView) -> Bool {
 		a.block == b.block && a.depth == b.depth
@@ -71,7 +72,7 @@ private struct MarkdownBlockView: View, Equatable {
 	var body: some View {
 		switch block {
 		case .paragraph(let text):
-			inline(text)
+			paragraph(text)
 		case .heading(let level, let text):
 			inline(text)
 				.font(Self.font(level))
@@ -104,6 +105,32 @@ private struct MarkdownBlockView: View, Equatable {
 		Text(MarkdownInline.text(text, links: links))
 			.fixedSize(horizontal: false, vertical: true)
 			.textSelection(.enabled)
+	}
+
+	/**
+	 * A paragraph, with cards for the files it links to under it, as on the web (markdown.ts): the
+	 * sentence stays whole with the files as links in it, and the cards go by the files' names.
+	 * Files with nothing but punctuation around them are just their cards.
+	 */
+	@ViewBuilder
+	private func paragraph(_ text: String) -> some View {
+		let files = MarkdownInline.files(text, links: links)
+		if files.links.isEmpty {
+			inline(text)
+		} else {
+			VStack(alignment: .leading, spacing: 8) {
+				if files.sentence { inline(text) }
+				ForEach(Array(files.links.enumerated()), id: \.offset) { _, file in
+					if files.sentence {
+						FileCard(name: file.media.name) { openURL(file.media.url) }
+					} else {
+						FileCard(name: file.label, detail: file.label == file.media.name ? nil : file.media.name) {
+							openURL(file.media.url)
+						}
+					}
+				}
+			}
+		}
 	}
 
 	private static func font(_ level: Int) -> Font {
@@ -168,12 +195,7 @@ enum MarkdownInline {
 	}
 
 	private static func inline(_ markdown: String, links: MarkdownLinks) -> AttributedString {
-		let options = AttributedString.MarkdownParsingOptions(
-			allowsExtendedAttributes: false,
-			interpretedSyntax: .inlineOnlyPreservingWhitespace,
-			failurePolicy: .returnPartiallyParsedIfPossible
-		)
-		var text = (try? AttributedString(markdown: markdown, options: options)) ?? AttributedString(markdown)
+		var text = parse(markdown)
 		for run in text.runs {
 			let range = run.range
 			if let link = run.link {
@@ -192,6 +214,53 @@ enum MarkdownInline {
 			}
 		}
 		return text
+	}
+
+	/// A file a block's text links to: the words that link to it, and its copy.
+	struct FileLink {
+		let label: String
+		let media: MarkdownLinks.Media
+	}
+
+	/**
+	 * The files a block's text links to (not pictures), each once, in order; and whether there is
+	 * more to the text than them and punctuation, so it reads as a sentence.
+	 */
+	static func files(_ markdown: String, links: MarkdownLinks) -> (links: [FileLink], sentence: Bool) {
+		var found: [FileLink] = []
+		var rest = ""
+		for line in Markdown.lines(markdown) {
+			let text = parse(line)
+			// The file the run before was a link to: one link whose words change style midway (some
+			// in bold, say) comes as several runs.
+			var previous: URL?
+			for run in text.runs {
+				let words = String(text[run.range].characters)
+				let target = run.link ?? run.imageURL
+				guard let target, let media = links.media(Self.target(target)), !media.viewable else {
+					rest += words
+					previous = nil
+					continue
+				}
+				if run.link != nil, previous == media.url, let index = found.lastIndex(where: { $0.media.url == media.url }) {
+					found[index] = FileLink(label: found[index].label + words, media: media)
+				} else if !found.contains(where: { $0.media.url == media.url }) {
+					found.append(FileLink(label: words, media: media))
+				}
+				previous = media.url
+			}
+		}
+		let sentence = rest.unicodeScalars.contains { CharacterSet.alphanumerics.contains($0) }
+		return (found, sentence)
+	}
+
+	private static func parse(_ markdown: String) -> AttributedString {
+		let options = AttributedString.MarkdownParsingOptions(
+			allowsExtendedAttributes: false,
+			interpretedSyntax: .inlineOnlyPreservingWhitespace,
+			failurePolicy: .returnPartiallyParsedIfPossible
+		)
+		return (try? AttributedString(markdown: markdown, options: options)) ?? AttributedString(markdown)
 	}
 
 	/// Where a link pointed, as the reply wrote it.

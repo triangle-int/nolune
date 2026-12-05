@@ -3,7 +3,7 @@ import type { DisplayMedia } from '@nolune/core';
 import { isMediaHref } from '@nolune/core/media-refs';
 import DOMPurify from 'dompurify';
 import { Copy, Download, File, FileX, Image, ImageOff, type IconNode } from 'lucide';
-import { Marked } from 'marked';
+import { Marked, type Token } from 'marked';
 import { copyText } from './clipboard';
 import { formatBytes } from './format';
 import type { I18n, Messages } from './i18n';
@@ -97,6 +97,81 @@ function pendingFile(label: string): string {
 	return `<span data-media-pending class="${OWN_LINE} max-w-full animate-pulse items-center gap-3 rounded-xl border px-3 py-2 leading-snug">${FILE_ICON}<span class="min-w-0 truncate font-medium">${label}</span></span>`;
 }
 
+/** A file the sentence names, as a plain download link in the text. `label` is HTML. */
+function fileLink(media: CopiedMedia, label: string): string {
+	return `<a href="${mediaUrl(media.id, true)}" download="${escapeHtml(media.name)}">${label}</a>`;
+}
+
+/**
+ * The cards for the files a sentence names, while the sentence's text renders; see withFileCards.
+ * Unset, each file renders as its card right where it is.
+ */
+let cards: string[] | undefined;
+
+/** A file's card, or with `cards` collecting, its place in the sentence. Both are HTML. */
+function place(card: string, inSentence: string): string {
+	if (!cards) return card;
+	cards.push(card);
+	return inSentence;
+}
+
+/** Whether this inline token renders as a file card (see link and image below). */
+function isFileToken(token: Token): boolean {
+	if (!context) return false;
+	if (token.type === 'link') {
+		// Without a copy, and with none coming, the link is just its words.
+		return isMediaHref(token.href, 'link') && (!!context.media?.[token.href] || !!context.pending);
+	}
+	if (token.type === 'image') {
+		const media = context.media?.[token.href];
+		return media?.status === 'ok' && !media.viewable;
+	}
+	return false;
+}
+
+/** The text of `tokens` other than the files they link to. */
+function textBesideFiles(tokens: Token[]): string {
+	return tokens
+		.map((token) => {
+			if (isFileToken(token)) return '';
+			if ('tokens' in token && token.tokens) return textBesideFiles(token.tokens);
+			return token.raw;
+		})
+		.join('');
+}
+
+/** The files among `tokens`, wherever they sit (in emphasis, say). */
+function fileTokens(tokens: Token[]): Token[] {
+	return tokens.flatMap((token) => {
+		if (isFileToken(token)) return [token];
+		return 'tokens' in token && token.tokens ? fileTokens(token.tokens) : [];
+	});
+}
+
+/**
+ * A paragraph that links to files. Cards in the middle of a sentence cut it into pieces ("Here
+ * are both: [card] , and [card] ."), so the sentence stays whole with the files as links in it
+ * and their cards go under it, by the files' names. Files with nothing but punctuation around
+ * them are just their cards. HTML, or undefined for text without files.
+ */
+function withFileCards(
+	tokens: Token[],
+	render: (tokens: Token[]) => string,
+	paragraph: boolean
+): string | undefined {
+	if (cards) return undefined;
+	const files = fileTokens(tokens);
+	if (!files.length) return undefined;
+	if (!/[\p{L}\p{N}]/u.test(textBesideFiles(tokens))) return render(files);
+	const collected: string[] = (cards = []);
+	try {
+		const text = render(tokens);
+		return `${paragraph ? `<p>${text}</p>\n` : text}${collected.join('')}`;
+	} finally {
+		cards = undefined;
+	}
+}
+
 /** The interface's language, while renderMarkdown parses. */
 function words(): Pick<I18n, 'intl' | 'm'> {
 	if (!language) throw new Error('renderMarkdown sets the language before parsing');
@@ -122,6 +197,15 @@ const marked = new Marked(
 marked.use({
 	gfm: true,
 	renderer: {
+		paragraph({ tokens }) {
+			return withFileCards(tokens, (inline) => this.parser.parseInline(inline), true) ?? false;
+		},
+		// The text of a list item that isn't a paragraph of its own.
+		text(token) {
+			if (!('tokens' in token) || !token.tokens) return false;
+			const inline = (tokens: Token[]) => this.parser.parseInline(tokens);
+			return withFileCards(token.tokens, inline, false) ?? false;
+		},
 		// Code blocks get a header with the language and a copy button, like ChatGPT.
 		code({ text, lang }) {
 			const { m } = words();
@@ -136,9 +220,11 @@ marked.use({
 			const lang = words();
 			const media = context?.media?.[href];
 			if (media?.status === 'ok') {
-				return media.viewable
-					? picture(media, alt, lang.m)
-					: fileCard(media, escapeHtml(alt || media.name), lang);
+				if (media.viewable) return picture(media, alt, lang.m);
+				return place(
+					fileCard(media, escapeHtml(cards ? media.name : alt || media.name), lang),
+					fileLink(media, escapeHtml(alt || media.name))
+				);
 			}
 			if (media) {
 				return problem(IMAGE_OFF_ICON, escapeHtml(alt || media.name), media.error, INLINE);
@@ -157,10 +243,14 @@ marked.use({
 			if (!context || !isMediaHref(token.href, 'link')) return false;
 			const label = this.parser.parseInline(token.tokens);
 			const media = context.media?.[token.href];
-			if (media?.status === 'ok') return fileCard(media, label, words());
-			if (media) return problem(FILE_X_ICON, label, media.error, OWN_LINE);
+			// In a sentence, the card goes by the file's name: the sentence already says what it is.
+			if (media?.status === 'ok') {
+				const name = escapeHtml(media.name);
+				return place(fileCard(media, cards ? name : label, words()), fileLink(media, label));
+			}
+			if (media) return place(problem(FILE_X_ICON, label, media.error, OWN_LINE), label);
 			// Written before files were copied: the path means nothing to the browser.
-			return context.pending ? pendingFile(label) : label;
+			return context.pending ? place(pendingFile(label), label) : label;
 		}
 	}
 });

@@ -195,4 +195,25 @@ final class MarkdownTests: XCTestCase {
 		XCTAssertEqual(list.items.count, 2)
 		XCTAssertEqual(blocks[6], .list(MarkdownList(start: nil, items: [.init(checked: nil, blocks: [.paragraph("The new site at [nolune.dev](https://nolune.dev).")])])))
 	}
+
+	func testFilesUnderTheirSentence() {
+		let links = MarkdownLinks { target in
+			guard target.hasSuffix(".bbmodel") || target.hasSuffix(".png") else { return nil }
+			let name = String(target.split(separator: "/").last ?? "")
+			return .init(url: URL(string: "https://nolune.test/media/\(name)")!, name: name, viewable: target.hasSuffix(".png"))
+		}
+		let sentence = MarkdownInline.files(
+			"Found both: [the **quiet** water](/w/Quiet-Water.bbmodel), and [the hat](/w/Hat.bbmodel), with ![a look](/w/a.png).",
+			links: links
+		)
+		XCTAssertTrue(sentence.sentence)
+		XCTAssertEqual(sentence.links.map(\.label), ["the quiet water", "the hat"])
+		XCTAssertEqual(sentence.links.map(\.media.name), ["Quiet-Water.bbmodel", "Hat.bbmodel"])
+
+		let alone = MarkdownInline.files("[The hat](/w/Hat.bbmodel), [again](/w/Hat.bbmodel).", links: links)
+		XCTAssertFalse(alone.sentence)
+		XCTAssertEqual(alone.links.map(\.label), ["The hat"])
+
+		XCTAssertTrue(MarkdownInline.files("Just [a link](https://nolune.dev).", links: links).links.isEmpty)
+	}
 }
