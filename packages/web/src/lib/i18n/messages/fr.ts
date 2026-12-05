@@ -1199,6 +1199,9 @@ export const fr: Messages = {
 		nolunePlanNoPlan:
 			'Associé à un compte qui n’a pas encore d’abonnement. Abonnez-vous sur le site de nolune : les limites s’afficheront ici dès qu’il aura commencé.',
 		nolunePlanSubscribe: 'S’abonner',
+		nolunePlanPaymentFailed:
+			'Le dernier paiement n’est pas passé. Stripe réessaie dans les jours qui viennent, et l’abonnement garde ses crédits restants d’ici là ; une nouvelle carte sur le site de nolune règle le problème.',
+		nolunePlanChangeCard: 'Changer de carte',
 		nolunePlanNotLinked: 'nolune n’est associé à aucun abonnement nolune.',
 		nolunePlanUnlinked: 'Dissocié.',
 		nolunePlanUnlinkedLocally:

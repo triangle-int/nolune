@@ -370,6 +370,35 @@ describe('buying', () => {
 			configuration: 'bpc_nolune'
 		});
 	});
+
+	it("says when the last payment didn't go through, asking Stripe once in five minutes", async () => {
+		const { billing, stripe, person, at } = await setUp();
+		expect(await billing.paymentFailed(person.id)).toBe(false);
+
+		await billing.customerFor(person);
+		stripe.subscriptions.push({
+			id: 'sub_1',
+			customer: 'cus_1',
+			status: 'past_due',
+			periodEnd: t0 + 30 * DAY
+		});
+		at(t0 + 6 * 60 * 1000);
+		expect(await billing.paymentFailed(person.id)).toBe(true);
+		const asked = () => stripe.calls.filter((c) => c.name === 'subscriptions.list').length;
+		const before = asked();
+
+		// A new card in the portal: Stripe retries, and the subscription is active again.
+		stripe.subscriptions[0].status = 'active';
+		at(t0 + 8 * 60 * 1000);
+		expect(await billing.paymentFailed(person.id)).toBe(true);
+		expect(asked()).toBe(before);
+		at(t0 + 12 * 60 * 1000);
+		expect(await billing.paymentFailed(person.id)).toBe(false);
+
+		stripe.subscriptions[0].status = 'unpaid';
+		at(t0 + 18 * 60 * 1000);
+		expect(await billing.paymentFailed(person.id)).toBe(true);
+	});
 });
 
 describe("Stripe's events", () => {

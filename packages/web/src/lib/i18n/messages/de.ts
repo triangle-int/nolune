@@ -1179,6 +1179,9 @@ export const de: Messages = {
 		nolunePlanNoPlan:
 			'Verknüpft, mit einem Konto ohne Abo. Schließe es auf der Website von nolune ab: Sobald es läuft, stehen hier die Limits.',
 		nolunePlanSubscribe: 'Abo abschließen',
+		nolunePlanPaymentFailed:
+			'Die letzte Zahlung ist nicht durchgegangen. Stripe versucht es in den nächsten Tagen erneut, und bis dahin behält das Abo sein restliches Guthaben; eine neue Karte auf der Website von nolune regelt das.',
+		nolunePlanChangeCard: 'Karte ändern',
 		nolunePlanNotLinked: 'nolune ist mit keinem nolune-Abo verknüpft.',
 		nolunePlanUnlinked: 'Getrennt.',
 		nolunePlanUnlinkedLocally:
