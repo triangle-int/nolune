@@ -571,6 +571,11 @@ export interface NolunePlanUsage {
 	/** The period's credits: what it started with, and what's been spent of it. */
 	month: { spent: number; limit: number; resetsAt: number | null };
 	credits: { plan: number; extra: number; renewsAt: number | null };
+	/**
+	 * The plan's last payment didn't go through, and Stripe is trying again: no new credits come
+	 * until it does, and a new card on the account page settles it. Only `/v1/usage` says it.
+	 */
+	paymentFailed?: boolean;
 }
 
 export interface NolunePlanStatus extends PlanStatus {

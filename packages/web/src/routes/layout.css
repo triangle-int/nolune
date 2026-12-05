@@ -310,6 +310,15 @@
 		max-width: 100%;
 		border-radius: 0.75rem;
 	}
+	/* A wide formula scrolls on its own rather than widening the chat (src/lib/math.ts). */
+	& .katex-display {
+		overflow-x: auto;
+		overflow-y: hidden;
+		padding-block: 0.25em;
+	}
+	& .katex {
+		overflow-wrap: normal;
+	}
 	/* Download cards for files in a reply (src/lib/markdown.ts). */
 	& a[data-media-file] {
 		text-decoration: none;

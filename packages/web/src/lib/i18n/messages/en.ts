@@ -1117,6 +1117,9 @@ export const en = {
 		nolunePlanNoPlan:
 			"Linked, to an account with no plan yet. Subscribe on nolune's site: the limits show here once the plan has started.",
 		nolunePlanSubscribe: 'Subscribe',
+		nolunePlanPaymentFailed:
+			"The last payment didn't go through. Stripe tries again over the next days, and the plan keeps what's left of its credits until then; a new card on nolune's site settles it.",
+		nolunePlanChangeCard: 'Change card',
 		nolunePlanNotLinked: "nolune isn't linked to a nolune plan.",
 		nolunePlanUnlinked: 'Unlinked.',
 		nolunePlanUnlinkedLocally:

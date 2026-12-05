@@ -14,7 +14,8 @@
 	/*
 	 * The nolune plan's row in Models & keys: linking nolune to the plan with a code someone
 	 * approves on nolune's link page (from any device), checking the link and where the limits
-	 * stand, and unlinking it. An account with no plan yet gets the way to subscribe.
+	 * stand, and unlinking it. An account with no plan yet gets the way to subscribe, and a plan
+	 * whose last payment failed, the way to change the card.
 	 */
 
 	interface Props {
@@ -23,7 +24,7 @@
 			pending: { code: string; url: string; expiresAt: number } | null;
 			signInError: string | null;
 			status: NolunePlanStatus;
-			/** The account page, where an account with no plan subscribes. */
+			/** The account page, where an account with no plan subscribes and Manage changes the card. */
 			accountUrl: string;
 		};
 		/** What the last action on this row said. */
@@ -43,6 +44,8 @@
 	const usage = $derived(result?.usage ?? planUsage.current?.usage ?? null);
 	/** Linked, to an account the API says has no plan yet. */
 	const noPlan = $derived(!!linked && !usage && plan.status.noPlan);
+	/** The plan's last payment didn't go through: a new card on the account page settles it. */
+	const paymentFailed = $derived(!!linked && !!usage?.paymentFailed);
 
 	$effect(() => {
 		if (linked) void planUsage.refresh();
@@ -91,10 +94,10 @@
 					</Button>
 				</form>
 			{:else if linked}
-				{#if noPlan}
+				{#if noPlan || paymentFailed}
 					<!-- eslint-disable svelte/no-navigation-without-resolve -- the account page, another site -->
 					<Button href={plan.accountUrl} target="_blank" rel="noreferrer" size="sm">
-						{m.admin.nolunePlanSubscribe}
+						{noPlan ? m.admin.nolunePlanSubscribe : m.admin.nolunePlanChangeCard}
 					</Button>
 					<!-- eslint-enable svelte/no-navigation-without-resolve -->
 				{/if}
@@ -174,6 +177,9 @@
 	{:else if noPlan}
 		<p class="text-muted-foreground sm:pl-12">{m.admin.nolunePlanNoPlan}</p>
 	{:else if linked && usage}
+		{#if paymentFailed}
+			<p class="text-muted-foreground sm:pl-12" role="status">{m.admin.nolunePlanPaymentFailed}</p>
+		{/if}
 		<PlanUsageBars {usage} class="max-w-md sm:pl-12" />
 	{:else if result?.planMessage}
 		<p class="text-muted-foreground sm:pl-12" role="status">{result.planMessage}</p>
