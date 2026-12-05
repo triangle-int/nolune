@@ -247,7 +247,12 @@ export const es: Messages = {
 		kept: 'Los chats, la memoria y los ajustes se quedan como están. En «Novedades» dice si hay que hacer algo más.',
 		whatsNew: 'Novedades',
 		download: 'Descargar',
-		copy: 'Copiar el comando'
+		copy: 'Copiar el comando',
+		check: 'Buscar actualizaciones',
+		checking: 'Preguntando a GitHub por la última versión de nolune…',
+		newest: (version: string) => `Tienes la última versión de nolune, ${version}.`,
+		failed: 'No se pudo contactar con GitHub. Inténtalo de nuevo en un rato.',
+		off: 'nolune no está buscando nuevas versiones. Para volver a activarlo, ejecuta esto en el ordenador donde funciona nolune:'
 	},
 
 	header: {

@@ -1,8 +1,10 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import { invalidate } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import CircleArrowUpIcon from '@lucide/svelte/icons/circle-arrow-up';
+	import RefreshCwIcon from '@lucide/svelte/icons/refresh-cw';
 	import SettingsIcon from '@lucide/svelte/icons/settings';
 	import LogOutIcon from '@lucide/svelte/icons/log-out';
 	import ArrowLeftRightIcon from '@lucide/svelte/icons/arrow-left-right';
@@ -18,6 +20,7 @@
 	import { connectElsewhere, inIosApp } from '$lib/ios';
 	import { cn } from '$lib/utils';
 	import SettingsDialog from './SettingsDialog.svelte';
+	import UpdateCheckDialog, { type UpdateCheck } from './UpdateCheckDialog.svelte';
 	import UpdateDialog from './UpdateDialog.svelte';
 	import UserAvatar from './UserAvatar.svelte';
 
@@ -32,6 +35,8 @@
 	const { m } = getI18n();
 	let settingsOpen = $state(false);
 	let updateOpen = $state(false);
+	let checkOpen = $state(false);
+	let check = $state<UpdateCheck>({ result: 'checking' });
 	let logoutForm = $state<HTMLFormElement>();
 	/** In nolune for iOS: it can connect to another family's nolune. */
 	let inApp = $state(false);
@@ -65,6 +70,29 @@
 			localStorage.setItem(SEEN_KEY, update.version);
 		} catch {
 			// Storage is blocked; it's seen for as long as the page is open.
+		}
+	}
+
+	/** Asks GitHub now; a newer release opens its dialog, anything else says so in this one. */
+	async function checkForUpdates() {
+		check = { result: 'checking' };
+		checkOpen = true;
+		try {
+			const res = await fetch('/api/update', { method: 'POST' });
+			if (!res.ok) throw new Error(`${res.status}`);
+			const answer = (await res.json()) as {
+				result: UpdateCheck['result'] | 'update';
+				current: string;
+			};
+			if (answer.result === 'update') {
+				await invalidate('nolune:update');
+				checkOpen = false;
+				if (update) openUpdate();
+				return;
+			}
+			check = { result: answer.result, current: answer.current };
+		} catch {
+			check = { result: 'failed' };
 		}
 	}
 </script>
@@ -120,6 +148,12 @@
 				{m.update.available(update.version)}
 			</DropdownMenu.Item>
 			<DropdownMenu.Separator />
+		{:else if user.isAdmin}
+			<DropdownMenu.Item onSelect={checkForUpdates}>
+				<RefreshCwIcon />
+				{m.update.check}
+			</DropdownMenu.Item>
+			<DropdownMenu.Separator />
 		{/if}
 		<DropdownMenu.Item onSelect={() => (settingsOpen = true)}>
 			<SettingsIcon />
@@ -171,4 +205,7 @@
 <SettingsDialog bind:open={settingsOpen} {user} />
 {#if update}
 	<UpdateDialog bind:open={updateOpen} {update} />
+{/if}
+{#if user.isAdmin}
+	<UpdateCheckDialog bind:open={checkOpen} {check} />
 {/if}

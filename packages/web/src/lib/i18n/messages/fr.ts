@@ -238,7 +238,12 @@ export const fr: Messages = {
 		kept: 'Les discussions, la mémoire et les paramètres restent tels quels. « Nouveautés » indique s’il y a autre chose à faire.',
 		whatsNew: 'Nouveautés',
 		download: 'Télécharger',
-		copy: 'Copier la commande'
+		copy: 'Copier la commande',
+		check: 'Rechercher des mises à jour',
+		checking: 'nolune demande sa dernière version à GitHub…',
+		newest: (version: string) => `Vous avez la dernière version de nolune, ${version}.`,
+		failed: 'Impossible de joindre GitHub. Réessayez dans un moment.',
+		off: 'nolune ne cherche pas de nouvelles versions. Pour réactiver la recherche, lancez ceci sur l’ordinateur où nolune tourne :'
 	},
 
 	header: {

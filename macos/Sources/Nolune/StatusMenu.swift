@@ -12,11 +12,18 @@ final class GatewayStatus: ObservableObject {
 	@Published private(set) var fromAnywhere = false
 	/// A newer nolune to download, once the gateway has heard of one.
 	@Published private(set) var update: Runtime.Update?
+	/// Whether the gateway asks GitHub about new releases (`update-check` in config.json).
+	@Published private(set) var checksUpdates = true
+	/// While Check for updates asks GitHub.
+	@Published private(set) var checking = false
+	/// What Check for updates heard, unless it was a newer nolune, which is the Download row.
+	@Published private(set) var checkNote: String?
 	private var timer: Timer?
 
 	/// Checks now and every few seconds while the menu is open.
 	func watch() {
 		guard !Snapshot.active else { return }
+		checkNote = nil
 		Task { await refresh(people: true) }
 		timer?.invalidate()
 		timer = Timer.scheduledTimer(withTimeInterval: 3, repeats: true) { [weak self] _ in
@@ -25,12 +32,30 @@ final class GatewayStatus: ObservableObject {
 	}
 
 	/// For `--snapshot`.
-	func pose(running: Bool, people: [Runtime.Person], relay: URL? = nil, update: Runtime.Update? = nil) {
+	func pose(running: Bool, people: [Runtime.Person], relay: URL? = nil, update: Runtime.Update? = nil, checkNote: String? = nil) {
 		self.running = running
 		self.people = people
 		origin = relay ?? Runtime.shared.localURL
 		fromAnywhere = relay != nil
 		self.update = update
+		self.checkNote = checkNote
+	}
+
+	/// Asks GitHub now, through `nolune check-updates`, instead of waiting for the day's check. A
+	/// newer release shows as the Download row; otherwise a line under the button says what it heard.
+	func checkForUpdates() async {
+		guard !checking else { return }
+		checking = true
+		checkNote = nil
+		let output = await Runtime.shared.run(["check-updates"])
+		checking = false
+		update = Runtime.shared.update
+		guard update == nil else { return }
+		if output.succeeded {
+			checkNote = Runtime.version.map { "You have the newest nolune, \($0)." } ?? "You have the newest nolune."
+		} else {
+			checkNote = "Couldn’t reach GitHub. Try again in a bit."
+		}
 	}
 
 	func stopWatching() {
@@ -43,6 +68,7 @@ final class GatewayStatus: ObservableObject {
 		origin = Runtime.shared.origin
 		fromAnywhere = Runtime.shared.config.relay != nil
 		update = Runtime.shared.update
+		checksUpdates = Runtime.shared.config.updateCheck != false
 		running = await Service.isUp()
 		if alsoPeople, let people = await Runtime.shared.people() { self.people = people }
 	}
@@ -139,6 +165,19 @@ struct StatusMenu: View {
 			}
 			MenuRow(title: "View the log", icon: "doc.text") {
 				NSWorkspace.shared.open(Runtime.shared.logFile)
+			}
+			if status.update == nil && status.checksUpdates {
+				MenuRow(title: status.checking ? "Checking for updates…" : "Check for updates", icon: "arrow.triangle.2.circlepath") {
+					Task { await status.checkForUpdates() }
+				}
+				.disabled(status.checking)
+				if let note = status.checkNote {
+					Text(note)
+						.font(Theme.font(11))
+						.foregroundStyle(.secondary)
+						.padding(.horizontal, 14)
+						.padding(.top, 2)
+				}
 			}
 
 			Divider().padding(.vertical, 6)

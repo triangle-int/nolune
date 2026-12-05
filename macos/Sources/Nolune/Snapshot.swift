@@ -141,6 +141,13 @@ enum Snapshot {
 			StatusMenu(status: outdated).background(Color(hex: 0x2A2A2A)).environment(\.colorScheme, .dark),
 			size: nil, as: "17-menu-update-dark", in: folder
 		)
+		// After Check for updates, with nothing newer out.
+		let newest = GatewayStatus()
+		newest.pose(running: true, people: people, checkNote: "You have the newest nolune, 0.6.0.")
+		await save(
+			StatusMenu(status: newest).background(Color(hex: 0xF2F2F2)).environment(\.colorScheme, .light),
+			size: nil, as: "18-menu-checked-light", in: folder
+		)
 	}
 
 	/**

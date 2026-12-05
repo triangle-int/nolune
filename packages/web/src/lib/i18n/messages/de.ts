@@ -227,7 +227,12 @@ export const de: Messages = {
 		kept: 'Chats, Gedächtnis und Einstellungen bleiben, wie sie sind. Unter „Was ist neu“ steht, ob sonst noch etwas zu tun ist.',
 		whatsNew: 'Was ist neu',
 		download: 'Herunterladen',
-		copy: 'Befehl kopieren'
+		copy: 'Befehl kopieren',
+		check: 'Nach Updates suchen',
+		checking: 'GitHub wird nach der neuesten Version von nolune gefragt…',
+		newest: (version: string) => `Du hast die neueste Version von nolune, ${version}.`,
+		failed: 'GitHub war nicht erreichbar. Versuch es gleich noch einmal.',
+		off: 'nolune sucht nicht nach neuen Versionen. Um das wieder einzuschalten, führe das auf dem Computer aus, auf dem nolune läuft:'
 	},
 
 	header: {

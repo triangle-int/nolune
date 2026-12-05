@@ -154,7 +154,12 @@ export const en = {
 		kept: 'Chats, memory and settings stay as they are. What’s new says if anything else needs doing.',
 		whatsNew: 'What’s new',
 		download: 'Download',
-		copy: 'Copy the command'
+		copy: 'Copy the command',
+		check: 'Check for updates',
+		checking: 'Asking GitHub for nolune’s newest release…',
+		newest: (version: string) => `You have the newest nolune, ${version}.`,
+		failed: 'Couldn’t reach GitHub. Try again in a bit.',
+		off: 'nolune isn’t looking for new releases. To turn it back on, run this on the computer nolune runs on:'
 	},
 
 	header: {

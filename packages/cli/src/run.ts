@@ -11,6 +11,7 @@ import {
 	DEFAULT_PORT,
 	INVITE_DAYS,
 	MAX_MEDIA_BYTES,
+	NOLUNE_VERSION,
 	addPreset,
 	appManaged,
 	editPreset,
@@ -27,10 +28,13 @@ import {
 	createUser,
 	deleteUser,
 	describeCommandSafety,
+	availableUpdate,
+	checkForUpdate,
 	describeUpdates,
 	effectiveContextWindow,
 	findPreset,
 	forgetRelease,
+	updateChecksOn,
 	idleCompactionChanged,
 	idleCompactionMinutes,
 	generatePassword,
@@ -140,6 +144,8 @@ Settings (${paths.home})
   nolune config set update-check <on|off>       on (the default): the gateway asks GitHub once a
                                              day for nolune's newest release, and admins see when
                                              there's one
+  nolune check-updates                          ask GitHub now instead of waiting for the day's check,
+                                             and say whether there's a newer nolune
   nolune config set compact-when-idle <minutes|off>
                                              summarize a chat after that many minutes without a
                                              message, so its next reply reads less; off (the
@@ -855,6 +861,27 @@ async function command(io: Io, argv: string[]): Promise<number | void> {
 					? ` While the relay is on, nolune's address stays ${readConfig().relay?.url}; \`nolune relay disable\` switches to this one.`
 					: '';
 			io.log(`Set ${key}. Run \`nolune service restart\` if the service is running.${relayNote}`);
+			return;
+		}
+
+		case 'check-updates': {
+			requireInit();
+			if (!updateChecksOn()) {
+				fail(
+					'nolune isn’t looking for new releases. `nolune config set update-check on` turns it on.'
+				);
+			}
+			try {
+				await checkForUpdate();
+			} catch (err) {
+				fail(`couldn't ask GitHub for nolune's newest release: ${(err as Error).message}`);
+			}
+			const update = availableUpdate();
+			io.log(
+				update
+					? `nolune ${update.version} is out (${update.url}); this is ${update.current}. Update: ${update.command ?? "the menu bar's Download"}`
+					: `nolune ${NOLUNE_VERSION} is the newest.`
+			);
 			return;
 		}
 
