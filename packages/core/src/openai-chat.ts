@@ -445,6 +445,23 @@ async function readStream(
 }
 
 /**
+ * Whether a chat's system prompt goes first in `input`, as a developer message, rather than in
+ * `instructions`: on OpenAI, with a key or on the ChatGPT plan. From GPT-6.2 on, OpenAI puts
+ * `instructions` after the input, past every cache breakpoint, so they'd be processed again, and
+ * billed uncached, on every call; and a call couldn't read back the whole prompt of the one before
+ * it, which `cacheMissTokens` (usage.ts) expects. First in `input`, the prompt is part of the
+ * cached prefix on every model.
+ */
+export function systemFirst(provider: ResponsesApi['provider']): boolean {
+	return provider === 'openai' || provider === 'chatgpt-plan';
+}
+
+/** The system prompt as the first input item (systemFirst). The plan refuses `system` items. */
+function developerMessage(system: string): InputItem {
+	return { type: 'message', role: 'developer', content: [{ type: 'input_text', text: system }] };
+}
+
+/**
  * One model call, streamed. See models.ts for what stays fixed between calls. `api`: OpenAI, or
  * a custom provider.
  */
@@ -466,13 +483,15 @@ export async function streamResponse(
 	const openai = api.provider !== 'custom-openai';
 	const xai = api.provider === 'xai';
 	const effort = await effortFor(api, opts.model, opts.effort);
+	const input = toResponsesInput(opts.messages, opts.model, api.provider);
+	const leading = systemFirst(api.provider);
 	const stream = await withRefusals(api, opts.model, (takes) => {
 		const reasoning = takes.reasoning && effort !== null;
 		return client.responses.create(
 			{
 				model: api.modelName(opts.model),
-				instructions: opts.system,
-				input: toResponsesInput(opts.messages, opts.model, api.provider),
+				...(leading ? {} : { instructions: opts.system }),
+				input: leading ? [developerMessage(opts.system), ...input] : input,
 				tools: toolsFor(api, opts.tools),
 				store: false,
 				stream: true,
