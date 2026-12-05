@@ -2478,8 +2478,11 @@ Triangle Interactive, LLC sells the plan, through Stripe.
   end to end in test mode: Checkout for the plan and a pack, cancelling in the portal, a
   subscription's end, and on a test clock a renewal, a failed payment and its recovery.
 - **A failed payment** leaves the plan what's left of its credits but gives it no new ones while
-  Stripe retries. The account page says so (the subscription is `past_due`), and Manage changes
-  the card; Models & keys doesn't yet.
+  Stripe retries. The account page says so (the subscription is `past_due` or `unpaid`), and
+  Manage changes the card. Models & keys says it too, with Change card opening the account page:
+  `/v1/usage` adds `paymentFailed`. Each paid period moves the account's `renewsAt` on, so the API
+  asks Stripe only once a period has ended with no new one paid, and keeps the answer five
+  minutes; the usage it sends with each response (`x-nolune-usage`) doesn't carry it.
 - **The API keeps its own ledger.** Stripe knows money, not limits: the credits and background
   work's day are checked before every request, so the API keeps them and what each request cost
   itself, and Stripe never sees tokens. Stripe's LLM token billing (a private preview in 2026,

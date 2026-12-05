@@ -24,11 +24,14 @@ import { customer, user } from './schema.ts';
  */
 
 const DAY = 24 * 60 * 60 * 1000;
-const HOUR = 60 * 60 * 1000;
+const MINUTE = 60 * 1000;
+const HOUR = 60 * MINUTE;
 /** The metadata counts cents; the ledger, millionths of a dollar. */
 const MICROS_PER_CENT = 10_000;
 /** A subscription that still holds the plan, whether or not its last payment went through. */
 const LIVE = new Set<string>(['active', 'trialing', 'past_due', 'unpaid']);
+/** A live subscription whose last payment didn't go through, which Stripe retries. */
+export const PAYMENT_FAILED = new Set<string>(['past_due', 'unpaid']);
 
 export interface PlanOffer {
 	kind: 'plan';
@@ -138,6 +141,7 @@ export class Billing {
 	private readonly now: () => number;
 	private readonly log: Pick<Console, 'warn'>;
 	private listed: { at: number; catalog: Promise<Catalog> } | null = null;
+	private failed = new Map<string, { at: number; failed: Promise<boolean> }>();
 
 	constructor(options: BillingOptions) {
 		this.db = options.db;
@@ -230,6 +234,20 @@ export class Billing {
 			renewsAt: endsAt === null && periodEnd ? periodEnd * 1000 : null,
 			endsAt
 		};
+	}
+
+	/**
+	 * Whether someone's last plan payment didn't go through (the subscription is `past_due` or
+	 * `unpaid`), as the account page says it. Gateways ask often, so it's kept for five minutes.
+	 */
+	paymentFailed(userId: string): Promise<boolean> {
+		const now = this.now();
+		const kept = this.failed.get(userId);
+		if (kept && now - kept.at <= 5 * MINUTE) return kept.failed;
+		const failed = this.subscription(userId).then((s) => !!s && PAYMENT_FAILED.has(s.status));
+		this.failed.set(userId, { at: now, failed });
+		failed.catch(() => this.failed.delete(userId));
+		return failed;
 	}
 
 	/**

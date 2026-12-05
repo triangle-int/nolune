@@ -1261,6 +1261,9 @@ export const ru: Messages = {
 		nolunePlanNoPlan:
 			'Привязано к аккаунту, у которого ещё нет подписки. Оформите её на сайте nolune: когда она начнётся, здесь появятся лимиты.',
 		nolunePlanSubscribe: 'Оформить подписку',
+		nolunePlanPaymentFailed:
+			'Последний платёж не прошёл. Stripe попробует ещё раз в ближайшие дни, а до тех пор у подписки остаются её кредиты; новая карта на сайте nolune решит дело.',
+		nolunePlanChangeCard: 'Сменить карту',
 		nolunePlanNotLinked: 'nolune не привязан к подписке nolune.',
 		nolunePlanUnlinked: 'Отвязано.',
 		nolunePlanUnlinkedLocally:
