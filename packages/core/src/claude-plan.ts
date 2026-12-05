@@ -674,17 +674,18 @@ export function describeAccount(account: AccountInfo): string {
 
 /**
  * What's wrong with how Claude Code is signed in, for chats on the plan. Signed in with a Claude
- * account, it names the plan; with a token from `claude setup-token`, where the token came from.
- * Without either it says "Claude API", which is what it would bill.
+ * account, it names the plan, by the name claude.ai shows when it has one ("Claude Max 20x"),
+ * else by its kind ("Claude Max"); with a token from `claude setup-token`, where the token came
+ * from. Without either it says "Claude API", which is what it would bill.
  */
-function accountProblem(account: AccountInfo): string | null {
+export function accountProblem(account: AccountInfo): string | null {
 	if (account.apiProvider && account.apiProvider !== 'firstParty') {
 		return `Claude Code is set up to use ${account.apiProvider}, not a Claude plan.`;
 	}
 	if (account.apiKeySource && account.apiKeySource !== 'none') {
 		return `Claude Code signs in with an API key (${account.apiKeySource}), which bills a Console account rather than a Claude plan. ${HOW_TO_SIGN_IN}`;
 	}
-	if (/^Claude (Pro|Max|Team|Enterprise)$/.test(account.subscriptionType ?? '')) return null;
+	if (/^Claude (?!API$)\S/.test(account.subscriptionType ?? '')) return null;
 	if (account.tokenSource && account.tokenSource !== 'none') return null;
 	return `Claude Code isn't signed in to a Claude plan. ${HOW_TO_SIGN_IN}`;
 }
