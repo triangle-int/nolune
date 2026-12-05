@@ -71,7 +71,9 @@ onboarding over.
 - **New releases** (`Runtime.update`). The gateway asks GitHub once a day and keeps the answer in
   `$NOLUNE_HOME/latest-release.json` (packages/core/src/updates.ts). When that's newer than the
   app's own version, the menu gets a row on top that downloads the disk image for this Mac, and a
-  link to the release's notes. `--snapshot` draws it as `17-menu-update-dark`.
+  link to the release's notes. `--snapshot` draws it as `17-menu-update-dark`. Until then, Check
+  for updates runs `nolune check-updates` to ask GitHub now, and says under it when this is the
+  newest or GitHub can't be reached (`18-menu-checked-light`).
 - **Signing** (`scripts/build-app.sh`): every Mach-O in the package, then Node with the
   entitlements V8 needs (`Resources/node.entitlements`, as Node's own builds have), then the app.
 - **The DMG** (`dmg/`) opens to nolune and Applications side by side at 128 points, over a

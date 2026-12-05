@@ -94,8 +94,9 @@ bell still shows them whenever the app is open.
 ## Update
 
 When a new release is out, admins see it in the menu under their name, with how to update this
-install. The gateway asks GitHub once a day; `nolune config set update-check off` stops it. From
-npm:
+install. The gateway asks GitHub once a day; Check for updates in the same menu (or in the Mac
+app's menu bar menu, or `nolune check-updates`) asks right away, and
+`nolune config set update-check off` stops it. From npm:
 
 ```sh
 npm install -g nolune@latest && nolune service restart

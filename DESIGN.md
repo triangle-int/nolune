@@ -2620,7 +2620,10 @@ in docs/development.md).
   updates: npm's command, a checkout's, or for the app (the gateway's Node is inside nolune.app,
   `appManaged`) the disk image for this Mac's architecture, which the app's menu also offers.
   An open page hears of it through `/api/events` (`update`). `nolune config` shows the version and
-  what was heard; `nolune config set update-check off` stops asking and deletes the file.
+  what was heard; `nolune config set update-check off` stops asking and deletes the file. Not
+  waiting for the day's check: Check for updates in an admin's menu (`POST /api/update`), the app
+  menu's row of that name and `nolune check-updates` ask GitHub right away and say what they heard;
+  a newer release then shows as above.
 - Remote access is nolune's relay (see [The relay](#the-relay)) or the user's own tunnel (Tailscale
   Funnel, Cloudflare Tunnel, a VPS). The gateway only binds to localhost by default.
 - macOS privacy (TCC): the background `node` process needs Full Disk Access to reach Documents,
@@ -2668,7 +2671,8 @@ signing.
   open, restart, the log, and Quit, which stops nolune. When the gateway has heard of a newer
   release (`latest-release.json`, see [Distribution](#distribution)) than the app's
   `CFBundleShortVersionString`, a row on top downloads its disk image for this Mac, with a line on
-  what to do with it and a link to the notes. There's no updater: the new app replaces the old one
+  what to do with it and a link to the notes; otherwise, while update checks are on, Check for
+  updates runs `nolune check-updates` and says under it what it heard. There's no updater: the new app replaces the old one
   in Applications, and Full Disk Access holds, since the signature's the same. Opening the app again opens nolune in the
   browser.
 - **The DMG** (`macos/dmg/`) opens to nolune and Applications side by side, their icons at 128

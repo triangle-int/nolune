@@ -535,6 +535,41 @@ describe('update check', () => {
 		await run(['config', 'set', 'update-check', 'on']);
 		expect(readConfig().updateCheck).toBeUndefined();
 	});
+
+	it('asks GitHub now with check-updates', async () => {
+		const answer = (status: number, body: unknown) =>
+			vi
+				.spyOn(globalThis, 'fetch')
+				.mockResolvedValueOnce(new Response(JSON.stringify(body), { status }));
+		const next = `${Number(NOLUNE_VERSION.split('.')[0]) + 1}.0.0`;
+		const page = `https://github.com/triangle-int/nolune/releases/tag/v${next}`;
+
+		answer(200, { tag_name: `v${NOLUNE_VERSION}`, html_url: page, assets: [] });
+		expect(await run(['check-updates'])).toEqual({
+			code: 0,
+			out: `nolune ${NOLUNE_VERSION} is the newest.\n`,
+			err: ''
+		});
+
+		answer(200, { tag_name: `v${next}`, html_url: page, assets: [] });
+		expect((await run(['check-updates'])).out).toBe(
+			`nolune ${next} is out (${page}); this is ${NOLUNE_VERSION}. Update: git pull && pnpm install && pnpm build\n`
+		);
+
+		answer(500, {});
+		const failed = await run(['check-updates']);
+		expect(failed.code).toBe(1);
+		expect(failed.err).toContain('GitHub answered 500');
+		// What it heard before stays.
+		expect(JSON.parse(readFileSync(paths.latestRelease, 'utf8')).latest.version).toBe(next);
+
+		await run(['config', 'set', 'update-check', 'off']);
+		const fetched = vi.spyOn(globalThis, 'fetch');
+		fetched.mockClear();
+		expect((await run(['check-updates'])).err).toContain('update-check on');
+		expect(fetched).not.toHaveBeenCalled();
+		await run(['config', 'set', 'update-check', 'on']);
+	});
 });
 
 describe('quiet chats', () => {
