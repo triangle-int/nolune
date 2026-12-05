@@ -136,8 +136,12 @@ The rule: **the request prefix must stay byte-identical, so history is only ever
 
 ### On OpenAI
 
-OpenAI's prompt cache is automatic, and the rule above is what keeps it working: `instructions`
-(the system prompt), the tools, then the input items, with only the input growing. Requests carry
+OpenAI's prompt cache is automatic, and the rule above is what keeps it working: the tools, then
+the input items, with only the input growing. The system prompt is the first input item, a
+`developer` message (the plan refuses `system` items), not `instructions`: from GPT-6.2 on,
+OpenAI puts `instructions` after the input, past every cache breakpoint, so they'd be processed
+again and billed uncached on every call, and each call would look like a miss of that size
+(`systemFirst` in `openai-chat.ts`). Custom providers and xAI still get `instructions`. Requests carry
 `prompt_cache_key` (the conversation's id), which keeps a conversation's calls on the same cache.
 `cacheTtl` and the cache markers are Anthropic's alone. Usage reports `cached_tokens` (and, on
 newer models, `cache_write_tokens`) inside `input_tokens`; nolune subtracts them, so the chat's

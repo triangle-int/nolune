@@ -226,6 +226,13 @@ function openaiChat() {
 	};
 }
 
+/** A chat's system prompt, as the first input item. */
+const systemMessage = (text: string) => ({
+	type: 'message',
+	role: 'developer',
+	content: [{ type: 'input_text', text }]
+});
+
 const turns = () => seen.filter((r) => r.path === '/v1/responses' && r.json?.stream);
 
 // --- tests ---
@@ -259,7 +266,6 @@ describe('a chat on an OpenAI model', () => {
 		expect(turns()[0].key).toBe('sk-test-000000000000000001');
 		expect(first).toMatchObject({
 			model: 'gpt-6-astra',
-			instructions: chat.systemPrompt,
 			store: false,
 			stream: true,
 			prompt_cache_key: chat.id,
@@ -275,7 +281,11 @@ describe('a chat on an OpenAI model', () => {
 				}
 			]
 		});
+		// The system prompt goes first in the input, where it's cached: from GPT-6.2 on, OpenAI puts
+		// `instructions` after the input and processes them again on every call.
+		expect(first).not.toHaveProperty('instructions');
 		expect(first.input).toEqual([
+			systemMessage(chat.systemPrompt),
 			{ role: 'user', content: [{ type: 'input_text', text: 'Anna: Files?' }] }
 		]);
 		expect(second.input).toEqual([
@@ -368,6 +378,7 @@ describe('a chat on an OpenAI model', () => {
 			input: [{ role: 'user', content: [{ type: 'input_file', file_id: 'file-menu' }] }]
 		});
 		expect(turns()[0].json!.input).toEqual([
+			systemMessage(chat.systemPrompt),
 			{
 				role: 'user',
 				content: [
@@ -434,11 +445,9 @@ describe('a chat on an OpenAI model', () => {
 		await ended;
 
 		expect(turns()).toHaveLength(1);
-		expect(turns()[0].json).toMatchObject({
-			model: 'gpt-6-astra',
-			instructions: chat.systemPrompt
-		});
+		expect(turns()[0].json).toMatchObject({ model: 'gpt-6-astra' });
 		expect(turns()[0].json!.input).toEqual([
+			systemMessage(chat.systemPrompt),
 			{
 				role: 'user',
 				content: [
@@ -514,6 +523,7 @@ describe('a chat on an OpenAI model', () => {
 		expect(uploads[0].body).toMatch(/name="purpose"\r\n\r\nvision/);
 		expect(uploads[0].body).toContain('a picture of a cat');
 		expect(turns()[0].json!.input).toEqual([
+			systemMessage(chat.systemPrompt),
 			{
 				role: 'user',
 				content: [

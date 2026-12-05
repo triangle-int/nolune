@@ -714,7 +714,6 @@ describe('chats on the ChatGPT plan', () => {
 		expect(first.headers['openai-organization']).toBeUndefined();
 		expect(first.json).toMatchObject({
 			model: 'gpt-6.1-sol',
-			instructions: chat.systemPrompt,
 			store: false,
 			stream: true,
 			reasoning: { effort: 'xhigh', summary: 'auto' },
@@ -730,7 +729,14 @@ describe('chats on the ChatGPT plan', () => {
 			]
 		});
 		for (const field of UNSUPPORTED) expect(first.json).not.toHaveProperty(field);
-		expect(Array.isArray(first.json?.input)).toBe(true);
+		// The system prompt first in the input, as a developer message (the plan refuses `system`
+		// items), so it's cached rather than processed again on every call.
+		expect(first.json).not.toHaveProperty('instructions');
+		expect((first.json?.input as Item[])[0]).toEqual({
+			type: 'message',
+			role: 'developer',
+			content: [{ type: 'input_text', text: chat.systemPrompt }]
+		});
 		// The whole transcript again, with the call in nolune's namespace and its result.
 		const input = second.json?.input as Item[];
 		expect(input).toContainEqual(expect.objectContaining({ type: 'reasoning', id: 'rs_1' }));
