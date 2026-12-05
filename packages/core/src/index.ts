@@ -164,6 +164,7 @@ export {
 	setHidden,
 	type Changes,
 	type Conversation,
+	type ConversationCursor,
 	type DisplayAttachment,
 	type DisplayBlock,
 	type DisplayMessage,
@@ -231,6 +232,13 @@ export {
 	type Snapshot,
 	type Typist
 } from './runner.ts';
+export {
+	ChatView,
+	TranscriptDiff,
+	streamTranscript,
+	type Transcript,
+	type TranscriptUpdate
+} from './chat-view.ts';
 export { MAX_IDLE_MINUTES, idleCompactionMinutes, saveIdleCompaction } from './compaction.ts';
 export { idleCompactionChanged } from './idle-compaction.ts';
 export { TitleError } from './titles.ts';
@@ -311,12 +319,14 @@ export {
 	MAX_CHAT_MCP_TOOLS,
 	MCP_TRANSPORTS,
 	McpServerError,
+	abandonMcpSignIn,
 	callMcpTool,
 	checkMcpServer,
 	closeMcpConnections,
 	describeFromServer,
 	findMcpServer,
 	findMcpTool,
+	finishMcpSignIn,
 	holdMcpConnections,
 	isMcpAddress,
 	joinCommandLine,
@@ -331,12 +341,15 @@ export {
 	refreshMcpTools,
 	removeMcpServer,
 	saveMcpServer,
+	signOutMcpServer,
 	splitCommandLine,
+	startMcpSignIn,
 	type McpServerConfig,
 	type McpServerStatus,
 	type McpServerTools,
 	type McpTransport
 } from './mcp.ts';
+export { MCP_SIGN_IN_PATH, signInRedirectUrl } from './mcp-auth.ts';
 export { buildSystemPrompt } from './prompt.ts';
 export {
 	MAX_ACTIVE_SUBAGENTS,
@@ -354,6 +367,12 @@ export {
 	type Subagent
 } from './subagents.ts';
 export { stopConversation } from './subagent-host.ts';
+export {
+	BackgroundError,
+	describeBackground,
+	listBackgroundCommands,
+	requestBackgroundStop
+} from './background.ts';
 export {
 	MemoryUndoError,
 	recentMemoryChanges,
@@ -517,6 +536,7 @@ export {
 	describeWhen,
 	findTrigger,
 	formatLocalTime,
+	getRun,
 	getTrigger,
 	isFinished,
 	listRuns,
@@ -561,6 +581,7 @@ export {
 	type NotificationItem
 } from './notifications.ts';
 export { forgetSessionPushDevice, isDeviceToken, registerPushDevice } from './push.ts';
+export { followLiveActivity, forgetLiveActivity } from './live-activities.ts';
 export {
 	MAX_PAYLOAD_BYTES,
 	fireWebhook,

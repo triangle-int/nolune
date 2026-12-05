@@ -27,7 +27,7 @@ folder, skills and memory. The agent has a single tool, `run_command`.
 | Web search         | `nolune web search` and `nolune web read`, through Firecrawl's SDK, which the built-in `web` skill explains. Without a key they use Firecrawl's free tier, limited per IP address a day; a Firecrawl key in Models & keys lifts that. No tool: the agent runs them like any other command. See [The web](#the-web).                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | Background work    | `run_command` takes `run_in_background` (new chats): the call returns at once, and the command's output joins the conversation as a message when it ends. See [Background commands](#background-commands).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | Subagents          | `nolune agent run` starts another agent in a hidden conversation of its own that starts with only its task, and caches its prompt for 5 minutes. The agent hears back by running `nolune agent watch` in the background, and can steer it and read its log. No new tool. See [Subagents](#subagents).                                                                                                                                                                                                                                                                                                                                                                                                                                  |
-| MCP servers        | Other apps' and services' tools, from the MCP servers an admin connects: a command this computer runs or an address, kept in config.json the way MCP clients write them. A chat gets its profile's servers' tools next to `run_command` (`mcp__<server>__<tool>`), saved with it like `run_command`; a chat already going gets changes when someone reloads its tools (one cache miss). Auto mode checks every call. A server can be kept to some profiles. See [MCP servers](#mcp-servers).                                                                                                                                                                                                                                           |
+| MCP servers        | Other apps' and services' tools, from the MCP servers an admin connects: a command this computer runs or an address, kept in config.json the way MCP clients write them. A chat gets its profile's servers' tools next to `run_command` (`mcp__<server>__<tool>`), saved with it like `run_command`; a chat already going gets changes when someone reloads its tools (one cache miss). One at an address can be signed in to (OAuth). Auto mode checks every call. A server can be kept to some profiles. See [MCP servers](#mcp-servers).                                                                                                                                                                                            |
 | Making pictures    | The agent runs `nolune generate image` (`gpt-image-2.5-flare` by default, through OpenAI's Image API with an OpenAI key, or OpenRouter's with an OpenRouter key or on the nolune plan). Templates belong to the Images page, which turns one and its settings into a finished prompt in the message it sends; the CLI knows nothing about them.                                                                                                                                                                                                                                                                                                                                                                                        |
 
 ## Files on disk
@@ -41,6 +41,8 @@ folder, skills and memory. The agent has a single tool, `run_command`.
   chatgpt.json                the ChatGPT sign-in for the ChatGPT plan: this computer's host id,
                               each account's registration and the signed-in one's tokens (mode 600)
   mcp-tools.json              what each MCP server last said its tools are, for chats' tools
+  mcp-auth.json               MCP servers' sign-ins (OAuth): nolune's registrations with their
+                              authorization servers, the tokens, a sign-in being made (mode 600)
   latest-release.json         nolune's newest release, as the gateway last heard from GitHub, and
                               when (Distribution); the macOS app's menu reads it too
   nolune.db                      SQLite: users, sessions, profiles, presets, folders, conversations,
@@ -1537,7 +1539,9 @@ an admin connects. A chat gets its profile's servers' tools as tools of its own,
 - **Settings** are config.json's `mcpServers`, by name, the way MCP clients write them (`command`,
   `args`, `env`, `cwd`; or `type` `http` or `sse`, `url`, `headers`), so a server's README snippet
   can be pasted (`nolune mcp add-json`, `"mcpServers"` and all), plus nolune's own: a `description`
-  for the agent and the `profiles` (slugs) that have it, every profile when left out. The name is
+  for the agent, the `profiles` (slugs) that have it, every profile when left out, and for one at
+  an address `oauth` (`clientId`, `clientSecret`, `scope`), the app its sign-in uses when the
+  service wants one registered by hand. The name is
   what tools are called by: lowercase letters and digits, with `-` or `_` between words. The
   Connected services page and `nolune mcp list` show the names of its keys, never their values; a
   form that leaves them empty keeps them.
@@ -1549,6 +1553,29 @@ an admin connects. A chat gets its profile's servers' tools as tools of its own,
   address speaks Streamable HTTP or the older SSE, with its headers. Adding a server, on the page or
   with the CLI, connects to it to check it and lists its tools; one that can't be reached is saved
   with why, since what it needs may come later.
+- **Signing in** (`mcp-auth.ts`), for a server at an address that wants it (OAuth, as MCP has it;
+  the SDK's `auth` does the protocol, nolune's `McpSignIn` is its `OAuthClientProvider`). A
+  connection to a server without an Authorization header can sign in: when the server turns it
+  away (401) and says where its authorization server is (RFC 9728, RFC 8414), nolune notes that it
+  needs a sign-in, and the server waits for one (its tools aren't asked for, nor go to chats).
+  - **Sign in** on Connected services (an admin) or `nolune mcp login <name>` (`startMcpSignIn`)
+    registers nolune with the authorization server (RFC 7591) unless the server has an app of its
+    own (`oauth.clientId`), and gives the page to sign in at, with PKCE and a state. The browser
+    comes back to `MCP_SIGN_IN_PATH` (`/mcp/oauth/callback`) on the address nolune is open at (the
+    page's origin; `publicOrigin` from the CLI), a public route that the state alone lets in, since
+    `nolune mcp login`'s browser may not be signed in to nolune. `finishMcpSignIn` trades the code
+    for tokens, lists the server's tools for chats, and an admin goes back to the page.
+  - A registration is kept per redirect address (nolune opened at another address registers
+    again), and the tokens with the client they were given to, which refreshes them wherever
+    someone signed in from. The SDK refreshes them when the server turns a request away; when that
+    fails, the call fails saying someone has to sign in again, and the server waits for it.
+  - A connection never starts a sign-in someone is in the middle of, nor replaces one: only a
+    sign-in someone asked for keeps a state and verifier, for 15 minutes, used once.
+  - **Sign out** (`signOutMcpServer`, `nolune mcp logout`) forgets the tokens and closes the
+    connection. Another address for the server, or removing it, forgets its sign-in.
+  - The sign-in is the server's, for every profile that has it: someone's own account goes in a
+    server kept to their profile. A server that doesn't say where an authorization server is
+    gets the old answer, that it wants a key as a header.
 - **In the gateway** a server's connection stays open between calls (a command's server keeps
   running) and is shared by the ones that run at once. It closes after 10 minutes unused, and is
   replaced when the settings it depends on change (its description and profiles don't count).
@@ -1558,8 +1585,9 @@ an admin connects. A chat gets its profile's servers' tools as tools of its own,
   scripts, and for servers connected after a chat started: `tools [<server> [<tool>]]` lists them
   as `name(arg, optional?)` with the first line of their description and the server's
   instructions, or one tool's whole description and schema; `call <server> <tool> '<json>'` (`-`
-  reads stdin) prints the result as a chat's call gets it. `nolune mcp`, `list` and `tools` only
-  look and run unchecked; `call`, `add` and `rm` go to the check like any command.
+  reads stdin) prints the result as a chat's call gets it; `login <name>` prints a sign-in page to
+  pass on, and `logout <name>` signs out. `nolune mcp`, `list` and `tools` only look and run
+  unchecked; `call`, `add`, `rm`, `login` and `logout` go to the check like any command.
 - **Profiles.** A chat gets only its profile's servers' tools, and `nolune mcp` in the agent's
   commands (`NOLUNE_PROFILE`) reaches only those. As everywhere on the computer, that organizes
   rather than isolates: the agent runs as the same account.
@@ -1666,7 +1694,8 @@ composer. Most of the family doesn't read shell, so the default view hides the m
   sidebar, the composer, a sheet's buttons and the end of what scrolls pad themselves above the home
   indicator, so the page still runs under it. In the iOS app all of these are zero, since the app
   keeps the page inside the safe area itself.
-- **Replies** are built by `buildTranscript` (`packages/web/src/lib/transcript.ts`): text blocks are shown as
+- **Replies** are built by `buildTranscript` (`packages/core/src/transcript.ts`, which pages import as
+  `@nolune/core/transcript`, and the gateway builds for apps too): text blocks are shown as
   Markdown (`marked` + DOMPurify), and every run of thinking and commands between two texts is one
   collapsible group, "Worked for 12s" when done and a live "Thinking" / current step while running.
   Durations come from row timestamps, so they're approximate. The profile's assistant avatar sits at
@@ -1921,7 +1950,8 @@ picture, or their initial on a colored circle (see [Web UI](#web-ui), "Your name
   character select: the pick up close on a starry stage lit in its color, which pops in with a
   squash when it changes, next to the roster, whose tiles take their avatar's color and show its
   working motion on hover.
-- **Tint.** A profile's pages take on its avatar's hue: `packages/web/src/lib/tint.ts` gives the page, sidebar,
+- **Tint.** A profile's pages take on its avatar's hue: `packages/core/src/tint.ts` (which
+  `packages/web/src/lib/tint.ts` and nolune for iOS use) gives the page, sidebar,
   bubbles, hover and (in dark) card, menu and composer greys a little OKLCH chroma in the avatar
   color's hue, at each grey's own luminance, so text and avatars keep their contrast. The root
   layout renders it into the head as a `<style>` that outranks `layout.css`, so the first paint and
@@ -2641,21 +2671,103 @@ signing.
   edge, a mid-tone both read on. dmgbuild writes the window's layout into the image's `.DS_Store`
   rather than scripting Finder, which needs a logged-in session.
 
+## The API for apps
+
+Apps of their own, like nolune for iOS, read JSON instead of pages. Families update their nolune
+when they like, so an app asks each one what it serves.
+
+- **`GET /api/version`** answers anyone with `{ version, api }`: nolune's version and the level of
+  this JSON (`API_LEVEL` in `packages/web/src/lib/server/api.ts`). Signed in, it adds
+  `capabilities`: what an app can show natively: `chats`, `notifications`, `transcript`, a
+  profile's pages (`memory`, `automations`, `skills`, `profile`, `folders`, `images`), and Live
+  Activities (`activities`). A change an app
+  would notice, to an endpoint below or to what it answers, raises the level, and an app shows
+  natively only what a nolune's level and capabilities cover, the web page otherwise. Adding a
+  field doesn't raise it: apps ignore what they don't know.
+- **Signing in** is better-auth's `POST /api/auth/sign-in/email`, as the sign-in page does; the app
+  keeps the session cookie it sets. It sends no cookies and no `Origin` with it: better-auth checks
+  the origin of requests that carry either against the address the nolune was set up with, which
+  an app may reach it by another of (a computer on this network). The pages sign in and out on the
+  server, which it doesn't check, and an app signs out as they do, with `POST /logout`.
+- **Who's signed in.** `GET /api/me` says who, as the account menu shows them: their id, name,
+  email, picture and whether they're an admin; `PATCH /api/me` renames them.
+- **Profiles and chats.** `GET /api/profiles` lists the person's profiles with their members;
+  `GET /api/p/<slug>/folders` a profile's folders, which `POST` makes, and `PATCH` (`{ name }`)
+  and `DELETE /api/p/<slug>/folders/<id>` rename and delete, its chats staying, out of any folder. `GET /api/p/<slug>/chats` pages through its
+  chats, most recently active first: `limit` (50, at most 100), and `after`, the `next` the page
+  before gave, opaque to the app (`<updatedAt ms>.<id>`, so pages neither skip nor repeat a chat
+  active at the same moment as another). Each chat has its title (empty until it has one: apps say
+  "New chat" in their own words), model, folder, last activity and whether nolune is working in it.
+- **Changing chats.** `POST /api/p/<slug>/chats` starts one as the new chat's page does
+  (`startChat` in `packages/web/src/lib/server/chats.ts`, shared with its form action): the default
+  model unless `preset` names one, `effort`, `folder`, `commands` (how its commands run), and
+  `text` and `uploads` for its first message. `GET /api/p/<slug>/new-chat` says what that page
+  loads: the person's chips (`suggestions`; `suggestionsStale` when `/suggestions` would make new
+  ones), the models a chat can use and the default one, the reasoning levels, and how commands run
+  unless a chat says otherwise. A file for a message is its bytes, posted to
+  `/api/p/<slug>/uploads` with its name in `x-file-name` (`encodeURIComponent`), as the composer
+  uploads it. `PATCH /api/c/<id>` renames it, answering with the title as kept; `DELETE /api/c/<id>`
+  deletes it, as its menu does. The rest of a chat (its events, sending, stopping, its model) was
+  JSON already, under `/api/c/<id>/`.
+- **The bell.** `GET /api/notifications` lists it, with when the person last opened it; dismissing,
+  clearing and marking it seen were JSON already.
+- **A chat's transcript** comes built, so an app doesn't group steps into replies itself:
+  `GET /api/c/<id>/transcript` is a chat's event stream like `/events`, whose snapshot carries the
+  transcript (`entries`, as `buildTranscript` makes them, and `results`, the commands' output by
+  call) in place of the rows and live blocks it's built from. After it, `transcript` events carry
+  what changed: the entries' keys in `order`, the entries that are new or differ, and results the
+  app doesn't have; an entry whose key is no longer in `order` is gone. A reply's key follows what
+  it answers, so it stays the same while the reply streams and once it's saved. A streaming reply goes out at most every 100 ms, and anything
+  waiting goes before the chat's other events (its status, title, who's typing…), which come as
+  they are. The gateway keeps each stream's chat in a `ChatView` (`packages/core/src/chat-view.ts`),
+  as a page keeps its ChatState. Its capability is `transcript`.
+- **Errors** are JSON too, `{ message }` in the person's language where the pages have the words,
+  with the status: 400 for what doesn't check out, 401 signed out, 403 for what isn't theirs to do,
+  404 for what isn't there or isn't theirs to see.
+- **Changes** reach apps as they reach pages, through `/api/events`.
+- **A profile's pages.** Each page's load is JSON too, from the same code (`lib/server/memory.ts`,
+  `automations.ts`, `images.ts`), and each of its forms an endpoint, under `/api/p/<slug>/`:
+  `memory` (with `notes`, `PUT` to write one against the `updatedAt` it opened with, 409 when it
+  changed since, and `DELETE`; `moves`; `learning`), `automations` (`?month=`; `PATCH`, `DELETE`
+  and `/run` on one), `skills` (`PATCH` turns some on or off), `settings` (the profile's name,
+  avatar and soul, its members with whose note is theirs; `PATCH`), `members` (`POST` adds
+  someone, answering `{ choose }` when memory may know them already; `PATCH` and `DELETE` on one),
+  `DELETE /api/p/<slug>` for the profile, a folder's instructions and `files`, and `images` (its
+  templates; `POST` starts a picture's chat, answering with it).
+- **Live Activities.** An iPhone gives its activity's token for a chat (`POST /api/c/<id>/activity`,
+  `DELETE` once it's over) and the gateway follows the chat (`live-activities.ts` in core), sending
+  what nolune does through the relay (`POST /api/gateways/<name>/activity`, an ActivityKit push) at
+  most every 10 seconds, then the reply's first words once it's done. An automation's `/run`
+  answers with the chat its agent works in, when it started right away, for the same.
+- **Pages inside an app.** An app can show a page of the family's nolune inside its own screens
+  until it has a native one. Its web view adds `nolune-embedded` to the user agent
+  (`isEmbedded` in `packages/web/src/lib/ios.ts`), and the page then leaves out its top bar,
+  sidebar and title, keeping its header's actions, and makes its links full navigations
+  (`data-sveltekit-reload`), so the app can open the ones it shows natively.
+
 ## The iOS app
 
 `ios/` is nolune for iPhone and iPad: the family's nolune in an app of its own, with the bell's
-notifications on the lock screen. It's a thin app. The web UI does everything, in a WKWebView, and
-the app adds what a browser tab can't. It's built with Xcode (`ios/Nolune.xcodeproj`, whose
-folders Xcode reads as they are, so a new file needs no change to the project), checked by
-`.github/workflows/ios.yml`, and published to the App Store from Xcode: see `ios/README.md`.
+notifications on the lock screen. Its screens are SwiftUI, reading the [API for
+apps](#the-api-for-apps) (the native screens, below); pages it has no screen of its own for yet
+are the web app's, in a WKWebView, and a nolune from before that API gets today's web app whole.
+It's built with Xcode 26 (`ios/Nolune.xcodeproj`, whose
+folders Xcode reads as they are, so a new file needs no change to the project: `Nolune` for the
+app, `NoluneWidgets` and `NoluneShare` for its extensions, `Shared` for what all three build),
+checked by
+`.github/workflows/ios.yml`, and published to the App Store from Xcode: see `ios/README.md`. It
+runs on iOS 16 and later, and iOS 26's SDK gives it that version's look there, Liquid Glass: the
+system's own parts (bars, sheets, alerts, menus) wear it by themselves, so native screens use them
+rather than chrome of their own, and controls of their own that float over content use
+`glassEffect` on iOS 26.
 
 - **Connecting.** The first screen (`ConnectView.swift`) wears the macOS onboarding: its sky,
   type and controls, `Sky.swift` and `Theme.swift`, are built into both apps. It asks which nolune
   to open: a name on the relay (`smiths` is `https://smiths.nolune.family`), an address, or any
   link from it, like an invite, whose page opens first (`Address.swift`). It checks that a nolune
-  answers there (its sign-in page, or the relay's page for a computer that's off) and keeps the
-  address it answered at, after any redirect (`example.com` to `www.example.com`), since pages on
-  any other address go to Safari. Plain http only on this network (localhost, `.local`, private IPv4), as App
+  answers there (`/api/version`, or for one from before it, its sign-in page; the relay's page for
+  a computer that's off counts) and keeps the address it answered at, after any redirect
+  (`example.com` to `www.example.com`), since pages on any other address go to Safari. Plain http only on this network (localhost, `.local`, private IPv4), as App
   Transport Security allows with `NSAllowsLocalNetworking`.
 - **The web app** (`BrowserController.swift`) is as Safari shows it, with `nolune/<version>` at the
   end of the user agent. It stays inside the safe area and above the keyboard, so the composer is
@@ -2682,19 +2794,103 @@ folders Xcode reads as they are, so a new file needs no change to the project), 
   another nolune" (`packages/web/src/lib/ios.ts`, a `nolune` message to the app). The app first
   tells the nolune to stop sending that iPhone notifications (`DELETE /api/push`), then shows the
   first screen, which offers going back.
+- **Native screens** are on unless the app is launched with `-native NO`, which opens today's web
+  app instead (`AppModel.native`). `NativeController.swift` asks the nolune which it is
+  (`/api/version`). One with the API for apps signs in natively (`SignInView.swift`, through
+  `Client.swift`), with the sign-in page's words and errors, then shows the native screens
+  (`MainView.swift`); one from before, today's web app, with a line above it, "Update nolune for
+  the full app"; one that didn't answer, the web app, and it asks again when the app comes back to
+  the front. The session is better-auth's cookie, which `Cookies.swift` keeps in
+  both of the app's cookie stores, URLSession's and the web views': copied to the web views'
+  after signing in natively, and from them after an invite, or at launch when the app has no
+  session of its own (after the sign-in shows: WebKit's store is slow to answer at first), so
+  either signs in for both. An invite link makes the account on its page, in a sheet over the sign-in
+  (`InviteController.swift`), which hands over the page it went on to. Signing out in the web app
+  (its `/logout` goes on to the sign-in page, which the app doesn't show) signs the app's session
+  out too, after telling the nolune to stop sending that iPhone notifications, and the native
+  sign-in comes back.
+- **The native screens** are a split view (`MainView.swift`): the sidebar beside what it opens on
+  an iPad, pushed on an iPhone. `Family.swift` keeps the family's nolune for them: who's signed in,
+  their profiles, the open profile's chats and folders, the bell, all live from `/api/events` and
+  the profile's `/running`, followed again after they drop and when the app comes back to the
+  front. They wear the web's colors (`Palette.swift`): its page, sidebar, bubble, composer and
+  border greys, a near-black primary (a light grey in the dark) for links, buttons and what's
+  picked, and the open profile's tint of them, as its pages have on the web. Lists and forms are
+  the web's page with its `muted` tiles for rows. `scripts/ios-avatars.ts` writes the values from
+  `layout.css` and `tint.ts` (`Palettes.swift`), and a test keeps them current.
+  - **The sidebar** (`SidebarView.swift`) is the web sidebar's: a new chat, the profile's pages,
+    its folders with their chats, its other chats a page at a time with a spinner on the ones
+    nolune works in, and search through all of them. A chat renames, moves and deletes from a
+    swipe or its menu. The toolbar switches profiles, opens the bell, and has the account menu.
+    The profiles' assistants are drawn as the web draws them: `scripts/ios-avatars.ts` turns the
+    glyphs in `packages/core/src/avatars.ts` and their colors into Swift (`Avatars.swift`), and a
+    test keeps it current.
+  - **A chat** (`ChatView.swift`) follows `/api/c/<id>/transcript` (`Conversation.swift`, keeping
+    it as the page keeps its ChatState: `Transcript.swift`). Replies are Markdown, read in blocks
+    as `marked` reads them (`Markdown.swift`: paragraphs, headings, lists and tasks, quotes, rules,
+    code with a copy button, tables that scroll sideways, pictures), with Foundation's inline
+    Markdown in each block (`MarkdownView.swift`), so a reply that streams draws again only the
+    blocks that changed. Pictures and files a reply or command shows come from the copies nolune
+    kept, as on the web, and open in Quick Look. Work between texts folds into "Thinking" or
+    "Worked for 12s" (`ActivityView.swift`), each command with its icon: Lucide's, fetched from
+    `/api/icons/<name>` and drawn from its SVG (`SVG.swift`, `LucideIcon.swift`). The view follows
+    the newest message unless the person scrolled up, then offers to jump back.
+  - **The composer** (`Composer.swift`, `ChatComposer.swift`) grows with its text; Return sends
+    from a hardware keyboard and Shift-Return starts a line. Files from Photos, the camera and
+    Files upload as they're added. Its menus are the web's: the model and reasoning (asking first
+    in a chat with replies, whose cache a switch loses), how commands run, and for a new chat
+    (`NewChatView.swift`, with a greeting for the time of day and the person's chips) its folder.
+    It tells the chat the person is typing, as the web does.
+  - **The bell** (`BellView.swift`) is a sheet, the new ones first; a tapped notification opens it
+    with that one in full. **Settings** (`Settings.swift`) has the person's name and the pages'
+    preferences, kept in the `nolune-prefs` cookie the pages read.
+  - **A profile's pages** are native when the nolune serves them (its capabilities): Memory
+    (`MemoryView.swift`: the notes by category, to edit, move or merge and forget, the cards, and
+    what was saved from chats, to undo), Automations (`AutomationsView.swift`: the month's
+    calendar, and each one to run, pause, change or delete), Skills, People & profile
+    (`ProfileView.swift`), a folder (`FolderView.swift`), and Images (`ImagesView.swift`: the
+    templates, a drawing on PencilKit's canvas, or a description). Their models are in
+    `ProfilePages.swift`.
+  - **Pages without a native screen** (your card, all profiles, the admin's) are the web app's,
+    inside the native navigation (`WebScreen.swift`, as [pages inside an app](#the-api-for-apps)):
+    a link in one to a chat or another screen opens it natively.
+- **Beyond the app** ([#138](https://github.com/triangle-int/nolune/issues/138)). The app leaves
+  what its extensions need in their app group, `group.dev.nolune.app` (`Shared/Shared.swift`,
+  written by `Sharing.swift`): the session's cookies in the group's keychain, the person's
+  profiles, the last one open first, and the bell's latest notifications as text, and takes them
+  away when someone signs out. A widget or a Live Activity opens a page with
+  `nolune://open?path=…`, which the app opens as it opens a tapped notification.
+  - **Widgets** (`NoluneWidgets/`): the bell's latest notifications, on the Home Screen and the
+    lock screen, and "Ask nolune", a new chat in the profile last open. The app draws them again
+    when what they show changes.
+  - **Live Activities.** Sending a message (or a new chat's first, or running an automation) starts
+    one on the lock screen and in the Dynamic Island, if the nolune serves them (`activities`) and
+    the person allows them: the profile's assistant, the chat's title, and the command nolune runs,
+    in the model's words (`ReplyActivity` in `Shared/`, drawn in `NoluneWidgets/`). Its token goes
+    to the nolune, which sends the changes through the relay ([the API for
+    apps](#the-api-for-apps)), as the app does itself while the chat is open
+    (`LiveActivities.swift`); once the reply is done it shows its first words, for a while on the
+    lock screen, or not at all when the person watched it in the app. One a scheduled automation
+    starts by itself would need push-to-start tokens (iOS 17.2) and, as it would wake every
+    member's lock screen for every run, isn't done: the run's notification says when it's done.
+  - **The share sheet** (`NoluneShare/`): photos, videos, files (ten, as a message takes), a link or
+    text from any app, into a new chat or one of the latest, in any of the person's profiles. It
+    sends as the person, with the app's cookies, and uploads as the composer does.
+  - **Siri and Shortcuts** (`AskNolune.swift`): "Ask nolune" asks what to ask, then opens the app
+    on a new chat with it, in the profile last open.
 - **When it can't be reached** (no network, an address that's gone), a screen says so, with Try
   again and Connect to another nolune, and it tries again when the app comes back to the front. A
   family computer that's off is the relay's page, which reloads itself.
 - **Privacy.** The app collects nothing and tracks no one (`PrivacyInfo.xcprivacy`): what people
-  write goes to their family's nolune. A notification's text passes through the relay and Apple,
-  as any app's notifications pass through Apple; neither keeps it. The privacy policy, at
-  `nolune.dev/privacy` (`site/src/routes/privacy`), covers nolune, the apps, the relay, the
-  nolune plan's API and the site; the first screen links it, as the App Store asks. Keep it to what
-  the code does. The plan's terms, at `nolune.dev/terms`, say what a subscription gives, how it
-  renews, ends and is refunded, and how it may be used. The account page notes them by Subscribe
-  and Buy, and nolune's portal configuration links them; Checkout can't, since under Managed
-  Payments it takes neither its own text (`custom_text`) nor a terms checkbox without the Stripe
-  account's terms URL, which every product's Checkout would show, Gensprite's too.
+  write goes to their family's nolune. A notification's text, and a Live Activity's, passes through
+  the relay and Apple, as any app's notifications pass through Apple; neither keeps it. The
+  privacy policy, at `nolune.dev/privacy` (`site/src/routes/privacy`), covers nolune, the apps, the
+  relay, the nolune plan's API and the site; the first screen links it, as the App Store asks.
+  Keep it to what the code does. The plan's terms, at `nolune.dev/terms`, say what a subscription
+  gives, how it renews, ends and is refunded, and how it may be used. The account page notes them
+  by Subscribe and Buy, and nolune's portal configuration links them; Checkout can't, since under
+  Managed Payments it takes neither its own text (`custom_text`) nor a terms checkbox without the
+  Stripe account's terms URL, which every product's Checkout would show, Gensprite's too.
 
 ## Not done yet
 
@@ -2718,8 +2914,9 @@ folders Xcode reads as they are, so a new file needs no change to the project), 
   slots), a probe that warns the agent about prompt injection in what its commands print, and a
   look at everything a subagent did when it hands back its result.
 - MCP servers: adding a server's tools to chats already going without a cache miss (Claude's
-  mid-conversation tool changes, where the model takes them); signing in through a browser
-  (OAuth), which many hosted servers need; choosing
+  mid-conversation tool changes, where the model takes them); each member signing in to a server
+  with their own account, used in the chats they're in, rather than one sign-in per server; a
+  client ID metadata document (instead of registering) for services that prefer one; choosing
   which of a server's tools chats get, and for big servers, sending a chat only the ones it looks
   up (a tool search) rather than every definition in every request; their resources and prompts,
   not only tools; and a server asking things back (sampling, elicitation).
