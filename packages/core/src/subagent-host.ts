@@ -14,12 +14,15 @@ import {
 	activeSubagents,
 	appendSubagentLog,
 	isActive,
+	findSubagent,
 	lastSubagentMessage,
+	runSubagent,
 	setSubagentStatus,
 	settleSubagent,
 	steerSubagent,
 	subagentByConversation,
 	subagentsWithStatus,
+	SubagentError,
 	type Subagent
 } from './subagents.ts';
 import { createNotification } from './notifications.ts';
@@ -143,14 +146,26 @@ export function stopConversation(conversationId: string, byName: string): void {
 
 /**
  * Someone in the profile tells a working task something from its sheet: it reads it at its next
- * step, or starts again if it was waiting.
+ * step, or starts again if it was waiting. A task waiting on people's answer (`nolune agent ask`)
+ * gets it as more work, which takes its question off the home.
  */
 export function steerTask(
 	s: Pick<Subagent, 'parentId' | 'name'>,
 	from: string,
 	text: string
 ): void {
-	steerSubagent({ parentId: s.parentId, name: s.name, text, from });
+	const found = findSubagent(s.parentId, s.name);
+	if (found?.question && !isActive(found)) {
+		const answer = text.trim();
+		if (!answer) throw new SubagentError('the message is empty.');
+		runSubagent({
+			parentId: s.parentId,
+			name: s.name,
+			prompt: `[${from}, someone in this profile, answers your question]\n\n${answer}`
+		});
+	} else {
+		steerSubagent({ parentId: s.parentId, name: s.name, text, from });
+	}
 	processSubagents();
 	tasksChanged(s.parentId);
 }

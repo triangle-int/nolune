@@ -1509,7 +1509,7 @@ automations, it's a CLI command and a built-in skill (`subagents`), not a tool.
   result is reported: the task is waiting, which `GET …/tasks` shows as its `question`. The parent
   agent sees it in the `<background>` note with each message (`<id>  subagent, waiting for an
 answer: …`) and passes the answer on with `nolune agent run <id> --prompt "<answer>"`, which clears
-  the question and marks its outbox item handled; the result reports as usual when that work ends.
+  the question and marks its outbox item handled; the result reports as usual when that work ends. People can also answer on the task's sheet, where the box that steers a working task sends a waiting one its answer (`steerTask`), and the home shows waiting tasks first among its chips, in amber, as "Waiting on you".
 - **The front agent** is the profile's one conversation (below): its system prompt has a section
   for it (`MAIN_SECTION` in `prompt.ts`, rebuilt into existing ones like any prompt change). It leads
   each reply with one short sentence, since the home shows that as the avatar's line, does quick

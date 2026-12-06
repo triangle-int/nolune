@@ -502,7 +502,12 @@ export const es: Messages = {
 			steerPlaceholder: 'Dile algo a esta tarea, como «solo energía verde»',
 			steered: 'Enviado. Lo leerá en su próximo paso.',
 			stop: 'Detener',
-			details: 'Ver detalles'
+			details: 'Ver detalles',
+			/** A task that asked people something (`nolune agent ask`) and waits for the answer. */
+			waiting: 'Te espera',
+			asks: 'Pregunta',
+			answerPlaceholder: 'Responde aquí',
+			answered: 'Enviado. Sigue con tu respuesta.'
 		},
 		history: 'Este chat es de antes. Léelo aquí y habla con nolune en el inicio.',
 		goHome: 'Ir al inicio'

@@ -6,7 +6,7 @@ import { createConversation, getConversation } from './conversations.ts';
 import { outboxFor } from './notifications.ts';
 import { TOOLS } from './run-command.ts';
 import { onLoopEnd } from './runner.ts';
-import { finishSubagent, processSubagents, stopConversation } from './subagent-host.ts';
+import { finishSubagent, processSubagents, steerTask, stopConversation } from './subagent-host.ts';
 import {
 	askPeople,
 	findSubagent,
@@ -204,6 +204,29 @@ describe('the subagent host', () => {
 			kind: 'result',
 			body: 'Booked 12A on TAP at 7:05.'
 		});
+	});
+
+	it('takes a person’s answer from the task’s sheet as more work', async () => {
+		const s = startSubagent('Book the Lisbon flight.', true, 'Ivy');
+		vi.mocked(streamTurn).mockImplementationOnce(async () => {
+			askPeople(s.conversationId, 'Window or aisle?');
+			return modelReply([{ type: 'text', text: 'I asked which seat they want.' }]);
+		});
+		const ended = loopEnd(s.conversationId);
+		processSubagents();
+		await ended;
+
+		vi.mocked(streamTurn).mockResolvedValueOnce(
+			modelReply([{ type: 'text', text: 'Booked 12A.' }])
+		);
+		const again = loopEnd(s.conversationId);
+		steerTask(s, 'Ivy', 'Window, please.');
+		expect(findSubagent(s.parentId, s.name)?.question).toBeNull();
+		await again;
+		const sent = JSON.stringify(vi.mocked(streamTurn).mock.calls.at(-1));
+		expect(sent).toContain('Ivy, someone in this profile, answers your question');
+		expect(sent).toContain('Window, please.');
+		expect(subagentResult(findSubagent(s.parentId, s.name)!)?.text).toBe('Booked 12A.');
 	});
 
 	it('reports a --report task that failed as a failure', async () => {

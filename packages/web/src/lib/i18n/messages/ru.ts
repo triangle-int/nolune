@@ -562,7 +562,12 @@ export const ru: Messages = {
 			steerPlaceholder: 'Скажите что-то этой задаче, например «только зелёная энергия»',
 			steered: 'Отправлено. Задача прочтёт это на следующем шаге.',
 			stop: 'Остановить',
-			details: 'Подробнее'
+			details: 'Подробнее',
+			/** A task that asked people something (`nolune agent ask`) and waits for the answer. */
+			waiting: 'Ждёт тебя',
+			asks: 'Вопрос',
+			answerPlaceholder: 'Ответь здесь',
+			answered: 'Отправлено. Задача продолжит с твоим ответом.'
 		},
 		history: 'Это старый чат. Читайте его здесь, а с nolune говорите на главной.',
 		goHome: 'На главную'

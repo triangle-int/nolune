@@ -143,7 +143,9 @@ describe('nolune mcp', () => {
 		});
 		expect((await run(['mcp', 'call', 'fake', 'structured'])).out).toBe('{\n  "answer": 42\n}\n');
 		expect((await run(['mcp', 'call', 'fake', 'echo', '[1]'])).err).toMatch(/one JSON object/);
-	});
+		// Nine commands, each starting the fake server as a process of its own: 1.5 s here, but past
+		// vitest's 5 s on a busy CI runner.
+	}, 20_000);
 
 	it('shows the pictures a tool returns to the agent', async () => {
 		await run(['mcp', 'add', 'fake', '--', process.execPath, FAKE]);

@@ -24,6 +24,8 @@
 	let sending = $state(false);
 	let note = $state<string | null>(null);
 	let stopping = $state(false);
+	/** It asked people something and waits for the answer, which the box below sends it. */
+	const waiting = $derived(!!task && !task.active && !!task.question);
 
 	// Another task opened: start its sheet clean.
 	$effect(() => {
@@ -45,7 +47,7 @@
 		sending = false;
 		if (res?.ok) {
 			steer = '';
-			note = m.presence.task.steered;
+			note = waiting ? m.presence.task.answered : m.presence.task.steered;
 			await invalidate('nolune:tasks');
 		} else {
 			note = res ? await res.text() : m.presence.sendFailed;
@@ -71,7 +73,7 @@
 		{#if task}
 			<Sheet.Header class="gap-1 border-b p-5">
 				<Sheet.Description class="text-xs">
-					{m.presence.task.statuses[task.status]} · {m.presence.task.started(
+					{waiting ? m.presence.task.waiting : m.presence.task.statuses[task.status]} · {m.presence.task.started(
 						ago(task.startedAt, m)
 					)}{task.parentTitle ? ` · ${m.presence.task.from(task.parentTitle)}` : ''}
 				</Sheet.Description>
@@ -79,6 +81,21 @@
 			</Sheet.Header>
 
 			<div class="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto p-5">
+				{#if waiting && task.question}
+					<section class="flex flex-col gap-2">
+						<h3 class="text-xs font-medium text-amber-700 uppercase dark:text-amber-400">
+							{m.presence.task.asks}
+						</h3>
+						<div class="rounded-2xl border border-amber-500/30 bg-amber-500/10 px-4 py-3">
+							<Markdown
+								text={task.question}
+								media={{ conversationId: task.conversationId }}
+								class="text-[15px]"
+							/>
+						</div>
+					</section>
+				{/if}
+
 				{#if task.steps.length}
 					<ol class="flex flex-col gap-3 text-[15px] leading-snug">
 						{#each task.steps as step, i (i)}
@@ -124,13 +141,15 @@
 			</div>
 
 			<div class="flex flex-col gap-3 border-t p-5">
-				{#if task.active}
+				{#if task.active || waiting}
 					<form onsubmit={sendSteer} class="flex flex-col gap-1.5">
 						<label for="task-steer" class="sr-only">{m.presence.task.steer}</label>
 						<input
 							id="task-steer"
 							bind:value={steer}
-							placeholder={m.presence.task.steerPlaceholder}
+							placeholder={waiting
+								? m.presence.task.answerPlaceholder
+								: m.presence.task.steerPlaceholder}
 							disabled={sending}
 							class="h-11 rounded-full border bg-background px-4 text-[15px] outline-none focus-visible:ring-2 focus-visible:ring-ring"
 						/>
