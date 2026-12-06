@@ -193,6 +193,11 @@ export function runSubagent(input: {
 	presetId?: string;
 	/** A reasoning level instead of the chat's (`nolune agent run --effort`). */
 	effort?: Effort;
+	/**
+	 * Its result also goes to the profile's outbox for people to see (`nolune agent run --report`),
+	 * not only to the agent that started it.
+	 */
+	report?: boolean;
 }): { subagent: Subagent; conversation: Conversation; created: boolean } {
 	const prompt = input.prompt.trim();
 	if (!prompt) throw new SubagentError('the prompt is empty.');
@@ -244,8 +249,12 @@ export function runSubagent(input: {
 				content: moreWorkMessage(prompt)
 			});
 			setSubagentStatus(existing.id, 'pending');
+			const report = input.report ?? existing.report;
+			if (report !== existing.report) {
+				getDb().update(subagent).set({ report }).where(eq(subagent.id, existing.id)).run();
+			}
 			return {
-				subagent: { ...existing, status: 'pending' as const, error: null },
+				subagent: { ...existing, status: 'pending' as const, error: null, report },
 				conversation: { ...switched, effort: input.effort ?? conv.effort },
 				created: false
 			};
@@ -277,6 +286,7 @@ export function runSubagent(input: {
 			conversationId: conv.id,
 			status: 'pending',
 			error: null,
+			report: input.report ?? false,
 			createdAt: now(),
 			updatedAt: now()
 		};

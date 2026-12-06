@@ -238,6 +238,10 @@ function createNotificationQuietly(profileId: string) {
 		title: 'Umbrellas',
 		body: 'Rain at 3pm.',
 		level: 'info' as const,
+		kind: 'update' as const,
+		subagentId: null,
+		handledAt: null,
+		handledBy: null,
 		createdAt: new Date()
 	};
 }

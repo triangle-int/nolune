@@ -2,7 +2,8 @@ import { readFileSync } from 'node:fs';
 import type Anthropic from '@anthropic-ai/sdk';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { streamTurn } from './anthropic.ts';
-import { createConversation } from './conversations.ts';
+import { createConversation, getConversation } from './conversations.ts';
+import { outboxFor } from './notifications.ts';
 import { TOOLS } from './run-command.ts';
 import { onLoopEnd } from './runner.ts';
 import { finishSubagent, processSubagents, stopConversation } from './subagent-host.ts';
@@ -16,6 +17,9 @@ import {
 	type Subagent
 } from './subagents.ts';
 import { makeFamily, makePreset } from './test/fixtures.ts';
+import { getDb } from './db/index.ts';
+import { profileMember } from './db/schema.ts';
+import { eq } from 'drizzle-orm';
 
 vi.mock('./anthropic.ts', async (importOriginal) => ({
 	...(await importOriginal<typeof import('./anthropic.ts')>()),
@@ -41,10 +45,14 @@ function modelReply(content: unknown[]): Anthropic.Message {
 	} as unknown as Anthropic.Message;
 }
 
-function startSubagent(prompt = 'Find flights to Lisbon.'): Subagent {
-	const { user, profile } = makeFamily();
-	const chat = createConversation({ profile, presetId: makePreset().id, userId: user.id });
-	return runSubagent({ parentId: chat.id, prompt }).subagent;
+function startSubagent(prompt = 'Find flights to Lisbon.', report = false, who?: string): Subagent {
+	const { user, profile } = makeFamily(who);
+	const chat = createConversation({
+		profile,
+		presetId: makePreset(who && `Sonnet ${who}`).id,
+		userId: user.id
+	});
+	return runSubagent({ parentId: chat.id, prompt, report }).subagent;
 }
 
 /** Resolves when the conversation's loop has stopped (after the host has recorded how). */
@@ -116,6 +124,62 @@ describe('the subagent host', () => {
 		expect(done.status).toBe('done');
 		expect(subagentResult(done)?.text).toBe('Mornings: TAP at 7:05.');
 		expect(streamTurn).toHaveBeenCalledTimes(2);
+	});
+
+	it('puts a --report task’s result in the profile’s outbox, and only then', async () => {
+		const quiet = startSubagent('Find flights to Porto.', false, 'Max');
+		const s = startSubagent('Find flights to Lisbon.\nMornings only.', true);
+		vi.mocked(streamTurn).mockResolvedValue(
+			modelReply([{ type: 'text', text: 'TAP at 7:05, 89 € each.' }])
+		);
+
+		const ended = Promise.all([loopEnd(quiet.conversationId), loopEnd(s.conversationId)]);
+		processSubagents();
+		await ended;
+
+		const profileId = getConversation(s.conversationId)!.profileId;
+		const member = getDb()
+			.select()
+			.from(profileMember)
+			.where(eq(profileMember.profileId, profileId))
+			.get()!;
+		const { top, rest } = outboxFor(member.userId, profileId);
+		expect(top).toMatchObject({
+			kind: 'result',
+			title: 'Find flights to Lisbon.',
+			body: 'TAP at 7:05, 89 € each.',
+			subagentId: s.id
+		});
+		expect(rest).toEqual([]);
+		const quietProfile = getConversation(quiet.conversationId)!.profileId;
+		const quietMember = getDb()
+			.select()
+			.from(profileMember)
+			.where(eq(profileMember.profileId, quietProfile))
+			.get()!;
+		expect(outboxFor(quietMember.userId, quietProfile).top).toBeNull();
+	});
+
+	it('reports a --report task that failed as a failure', async () => {
+		const s = startSubagent('Find flights to Lisbon.', true);
+		vi.mocked(streamTurn).mockRejectedValueOnce(new Error('overloaded'));
+		vi.spyOn(console, 'error').mockImplementation(() => {});
+
+		const ended = loopEnd(s.conversationId);
+		processSubagents();
+		await ended;
+
+		const profileId = getConversation(s.conversationId)!.profileId;
+		const member = getDb()
+			.select()
+			.from(profileMember)
+			.where(eq(profileMember.profileId, profileId))
+			.get()!;
+		expect(outboxFor(member.userId, profileId).top).toMatchObject({
+			kind: 'failure',
+			level: 'error',
+			body: 'It failed: overloaded'
+		});
 	});
 
 	it('marks a subagent whose model call failed as failed', async () => {

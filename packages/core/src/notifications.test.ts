@@ -5,9 +5,11 @@ import {
 	createNotification,
 	dismissAllNotifications,
 	dismissNotification,
+	handleNotification,
 	listNotificationsForUser,
 	markNotificationsSeen,
 	onNotificationsChanged,
+	outboxFor,
 	pruneNotifications
 } from './notifications.ts';
 import { addMember, createProfile } from './profiles.ts';
@@ -149,4 +151,64 @@ it('tells listeners which profile changed', () => {
 	stop();
 	createNotification({ profileId: profile.id, title: 'Bins', body: '' });
 	expect(listener.mock.calls).toEqual([[profile.id], [profile.id]]);
+});
+
+describe('the outbox', () => {
+	it('ranks questions, then failures, then results, then updates, newest first within each', () => {
+		vi.useFakeTimers({ toFake: ['Date'] });
+		vi.setSystemTime(Date.UTC(2026, 11, 6, 9));
+		const { user, profile } = makeFamily('Anna');
+		const add = (title: string, kind: 'question' | 'failure' | 'result' | 'update') => {
+			createNotification({ profileId: profile.id, title, body: '', kind });
+			vi.advanceTimersByTime(60_000);
+		};
+		add('Rain later', 'update');
+		add('Electricity plans', 'result');
+		add('Which hotel?', 'question');
+		add('Flights', 'result');
+		add('Backup', 'failure');
+
+		const { top, rest } = outboxFor(user.id, profile.id);
+		expect(top?.title).toBe('Which hotel?');
+		expect(rest.map((n) => n.title)).toEqual([
+			'Backup',
+			'Flights',
+			'Electricity plans',
+			'Rain later'
+		]);
+	});
+
+	it('only holds the profile’s own items, minus what the user dismissed', () => {
+		const { user: anna, profile: family } = makeFamily('Anna');
+		const work = createProfile('Work', anna.id);
+		createNotification({ profileId: work.id, title: 'Invoices', body: '' });
+		const rain = createNotification({ profileId: family.id, title: 'Rain', body: '' });
+		expect(outboxFor(anna.id, family.id).top?.title).toBe('Rain');
+		dismissNotification(rain.id, anna.id);
+		expect(outboxFor(anna.id, family.id).top).toBeNull();
+	});
+
+	it('takes an item out for everyone once someone handles it, and keeps it in the bell', () => {
+		const { user: anna, profile } = makeFamily('Anna');
+		const max = makeUser('Max');
+		addMember(profile.id, 'Max');
+		const hotel = createNotification({
+			profileId: profile.id,
+			title: 'Which hotel?',
+			body: '',
+			kind: 'question'
+		});
+		const outsider = makeUser('Eve');
+		expect(handleNotification(hotel.id, outsider.id, 'Eve')).toBe(false);
+
+		const changes: string[] = [];
+		const off = onNotificationsChanged((id) => changes.push(id));
+		expect(handleNotification(hotel.id, anna.id, 'Anna')).toBe(true);
+		off();
+
+		expect(changes).toEqual([profile.id]);
+		expect(outboxFor(anna.id, profile.id).top).toBeNull();
+		expect(outboxFor(max.id, profile.id).top).toBeNull();
+		expect(titles(max.id)).toEqual(['Which hotel?']);
+	});
 });
