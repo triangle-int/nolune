@@ -16,6 +16,7 @@
 			profiles={data.profiles}
 			folders={data.folders}
 			conversations={data.conversations}
+			hasMain={data.hasMain}
 			user={data.user}
 		/>
 	{/if}

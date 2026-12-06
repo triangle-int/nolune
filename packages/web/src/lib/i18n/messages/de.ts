@@ -255,6 +255,9 @@ export const de: Messages = {
 		folders: 'Ordner',
 		newFolder: 'Neuer Ordner',
 		chats: 'Chats',
+		home: 'Start',
+		history: 'Verlauf',
+		noHistory: 'Chats von vor dem einen Gespräch erscheinen hier.',
 		working: ', arbeitet',
 		showChats: (folder: string) => `Chats in ${folder} anzeigen`,
 		hideChats: (folder: string) => `Chats in ${folder} ausblenden`,
@@ -435,6 +438,48 @@ export const de: Messages = {
 		labelUnrestricted: 'Befehle: uneingeschränkt'
 	},
 
+	presence: {
+		placeholder: 'Schreib nolune',
+		placeholderRunning: 'Füg etwas hinzu, während nolune arbeitet…',
+		send: 'Senden',
+		sendFailed: 'Das ging nicht raus. Versuch es noch mal.',
+		thinking: 'Denkt nach…',
+		conversation: 'Ganzes Gespräch',
+		tasksRunning: (n: number) => p(n, { one: `${n} Aufgabe läuft`, other: `${n} Aufgaben laufen` }),
+		moreTasks: (n: number) => `+${n} weitere`,
+		showMore: 'Mehr zeigen',
+		showLess: 'Weniger zeigen',
+		gotIt: 'Verstanden',
+		open: 'Öffnen',
+		reply: 'Antworten',
+		kinds: {
+			question: 'Eine Frage',
+			failure: 'Etwas ist schiefgegangen',
+			result: 'Fertig',
+			update: 'Neuigkeit'
+		},
+		task: {
+			statuses: {
+				pending: 'Startet',
+				running: 'Arbeitet',
+				stopping: 'Wird gestoppt',
+				done: 'Fertig',
+				failed: 'Fehlgeschlagen',
+				stopped: 'Gestoppt'
+			},
+			started: (ago: string) => `gestartet ${ago}`,
+			from: (chat: string) => `aus ${chat}`,
+			noSteps: 'Noch keine Schritte.',
+			result: 'Ergebnis',
+			steer: 'Sag dieser Aufgabe etwas',
+			steerPlaceholder: 'Sag dieser Aufgabe etwas, z. B. „nur Ökostrom“',
+			steered: 'Gesendet. Sie liest es beim nächsten Schritt.',
+			stop: 'Stoppen',
+			details: 'Details zeigen'
+		},
+		history: 'Dieser Chat ist von früher. Lies ihn hier, und sprich zu Hause mit nolune.',
+		goHome: 'Nach Hause'
+	},
 	newChat: {
 		greetings: {
 			morning: [

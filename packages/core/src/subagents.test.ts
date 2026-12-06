@@ -198,6 +198,20 @@ describe('steering and stopping', () => {
 		expect(JSON.parse(steer.content)[0].text).toContain('while you work');
 	});
 
+	it('says who in the profile steered it from its task', () => {
+		const { chat } = parentChat();
+		const { subagent } = runSubagent({ parentId: chat.id, prompt: 'Find flights.' });
+		setSubagentStatus(subagent.id, 'running');
+
+		steerSubagent({ parentId: chat.id, name: 'agent-1', text: 'Mornings only.', from: 'Anna' });
+
+		const steer = queuedRows(subagent.conversationId).at(-1)!;
+		expect(steer.senderName).toBe('Anna');
+		expect(JSON.parse(steer.content)[0].text).toContain(
+			'[Message from Anna, someone in this profile, who sees your steps, while you work]'
+		);
+	});
+
 	it('refuses to steer one that finished, and says how to give it more work', () => {
 		const { chat } = parentChat();
 		const { subagent } = runSubagent({ parentId: chat.id, prompt: 'x' });

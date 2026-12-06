@@ -366,7 +366,7 @@ export {
 	subagentResult,
 	type Subagent
 } from './subagents.ts';
-export { stopConversation } from './subagent-host.ts';
+export { steerTask, stopConversation } from './subagent-host.ts';
 export {
 	FINISHED_TASKS_FOR_MS,
 	MAX_TASK_STEPS,

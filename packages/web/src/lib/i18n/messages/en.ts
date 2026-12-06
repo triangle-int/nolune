@@ -182,6 +182,9 @@ export const en = {
 		folders: 'Folders',
 		newFolder: 'New folder',
 		chats: 'Chats',
+		home: 'Home',
+		history: 'History',
+		noHistory: 'Chats from before the one conversation show up here.',
 		working: ', working',
 		showChats: (folder: string) => `Show the chats in ${folder}`,
 		hideChats: (folder: string) => `Hide the chats in ${folder}`,
@@ -360,6 +363,52 @@ export const en = {
 		labelUnrestricted: 'Commands: unrestricted'
 	},
 
+	/** The profile's home: its assistant says one thing at a time, its tasks around it. */
+	presence: {
+		placeholder: 'Type to nolune',
+		placeholderRunning: 'Add something while nolune works…',
+		send: 'Send',
+		sendFailed: "Couldn't send that. Try again.",
+		thinking: 'Thinking…',
+		/** Opens the profile's one conversation, all of it. */
+		conversation: 'Whole conversation',
+		tasksRunning: (n: number) => p(n, { one: `${n} task running`, other: `${n} tasks running` }),
+		moreTasks: (n: number) => `+${n} more`,
+		showMore: 'Show more',
+		showLess: 'Show less',
+		gotIt: 'Got it',
+		open: 'Open',
+		reply: 'Reply',
+		/** The outbox's items, as the line above them says what they are. */
+		kinds: {
+			question: 'A question',
+			failure: 'Something went wrong',
+			result: 'Done',
+			update: 'News'
+		},
+		task: {
+			statuses: {
+				pending: 'Starting',
+				running: 'Working',
+				stopping: 'Stopping',
+				done: 'Done',
+				failed: 'Failed',
+				stopped: 'Stopped'
+			},
+			started: (ago: string) => `started ${ago}`,
+			from: (chat: string) => `from ${chat}`,
+			noSteps: 'No steps yet.',
+			result: 'Result',
+			steer: 'Tell this task something',
+			steerPlaceholder: 'Tell this task something, like “green energy only”',
+			steered: 'Sent. It reads it at its next step.',
+			stop: 'Stop',
+			details: 'Show details'
+		},
+		/** In an older chat, once the profile talks in one conversation. */
+		history: 'This chat is from before. Read it here, and talk to nolune at home.',
+		goHome: 'Go home'
+	},
 	newChat: {
 		/**
 		 * Above the new chat's message box, one at random: for the part of the day in the

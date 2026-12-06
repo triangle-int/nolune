@@ -90,6 +90,8 @@
 			heldBy: ChatModel['provider'][];
 			/** A background run nobody has continued yet. */
 			hidden: boolean;
+			/** History from before the profile's one conversation: read, don't write. */
+			readOnly: boolean;
 			cacheTtl: '5m' | '1h';
 			/** How its commands run, until the chat says otherwise live. */
 			commands: ChatCommands;
@@ -953,6 +955,16 @@
 			</Rich>
 		</p>
 	</div>
+{:else if conversation.readOnly}
+	<div class="mx-auto w-full max-w-3xl px-4">
+		<p class="rounded-2xl bg-muted px-4 py-2 text-center text-sm text-muted-foreground">
+			{m.presence.history}
+			<a
+				href={resolve('/p/[slug]', { slug: page.params.slug ?? '' })}
+				class="text-foreground underline underline-offset-2">{m.presence.goHome}</a
+			>
+		</p>
+	</div>
 {:else if conversation.hidden && !continued}
 	<div class="mx-auto w-full max-w-3xl px-4">
 		<p class="rounded-2xl bg-muted px-4 py-2 text-center text-sm text-muted-foreground">
@@ -1125,7 +1137,7 @@
 				<TypingIndicator {typists} {pictures} />
 			{/if}
 
-			{#if chat.error || (unanswered && !conversation.subagent)}
+			{#if chat.error || (unanswered && !conversation.subagent && !conversation.readOnly)}
 				<div class="relative flex flex-col gap-3">
 					{#if !liveReply}
 						<!-- No reply to carry the avatar, so it waits here, by what to do next. -->
@@ -1140,7 +1152,7 @@
 								<span class="block font-medium">{m.chat.errorTitle}</span>
 								<span class="block text-muted-foreground">{chat.error}</span>
 							</span>
-							{#if !conversation.subagent}
+							{#if !conversation.subagent && !conversation.readOnly}
 								<Button size="sm" variant="outline" onclick={() => post('continue')}>
 									<RotateCcwIcon />
 									{m.common.tryAgain}
@@ -1187,7 +1199,9 @@
 				>
 			</div>
 		{/if}
-		{#if conversation.subagent}
+		{#if conversation.readOnly}
+			<!-- History: the banner above says where to talk now. -->
+		{:else if conversation.subagent}
 			<div
 				class="flex items-center justify-between gap-3 rounded-[26px] border bg-background px-5 py-3 text-sm text-muted-foreground shadow-sm"
 			>

@@ -325,6 +325,9 @@ export const ru: Messages = {
 		folders: 'Папки',
 		newFolder: 'Новая папка',
 		chats: 'Чаты',
+		home: 'Главная',
+		history: 'История',
+		noHistory: 'Здесь будут чаты, которые были до единого разговора.',
 		working: ', работает',
 		showChats: (folder: string) => `Показать чаты в папке ${folder}`,
 		hideChats: (folder: string) => `Скрыть чаты в папке ${folder}`,
@@ -509,6 +512,54 @@ export const ru: Messages = {
 		labelUnrestricted: 'Команды: без ограничений'
 	},
 
+	presence: {
+		placeholder: 'Напишите nolune',
+		placeholderRunning: 'Добавьте что-нибудь, пока nolune работает…',
+		send: 'Отправить',
+		sendFailed: 'Не удалось отправить. Попробуйте ещё раз.',
+		thinking: 'Думает…',
+		conversation: 'Весь разговор',
+		tasksRunning: (n: number) =>
+			p(n, {
+				one: `${n} задача в работе`,
+				few: `${n} задачи в работе`,
+				many: `${n} задач в работе`,
+				other: `${n} задачи в работе`
+			}),
+		moreTasks: (n: number) => `ещё ${n}`,
+		showMore: 'Показать больше',
+		showLess: 'Свернуть',
+		gotIt: 'Понятно',
+		open: 'Открыть',
+		reply: 'Ответить',
+		kinds: {
+			question: 'Вопрос',
+			failure: 'Что-то пошло не так',
+			result: 'Готово',
+			update: 'Новость'
+		},
+		task: {
+			statuses: {
+				pending: 'Запускается',
+				running: 'В работе',
+				stopping: 'Останавливается',
+				done: 'Готово',
+				failed: 'Не удалось',
+				stopped: 'Остановлена'
+			},
+			started: (ago: string) => `начата ${ago}`,
+			from: (chat: string) => `из чата «${chat}»`,
+			noSteps: 'Шагов пока нет.',
+			result: 'Результат',
+			steer: 'Сказать что-то этой задаче',
+			steerPlaceholder: 'Скажите что-то этой задаче, например «только зелёная энергия»',
+			steered: 'Отправлено. Задача прочтёт это на следующем шаге.',
+			stop: 'Остановить',
+			details: 'Подробнее'
+		},
+		history: 'Это старый чат. Читайте его здесь, а с nolune говорите на главной.',
+		goHome: 'На главную'
+	},
 	newChat: {
 		greetings: {
 			morning: [
