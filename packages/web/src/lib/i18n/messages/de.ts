@@ -482,7 +482,12 @@ export const de: Messages = {
 			steerPlaceholder: 'Sag dieser Aufgabe etwas, z. B. „nur Ökostrom“',
 			steered: 'Gesendet. Sie liest es beim nächsten Schritt.',
 			stop: 'Stoppen',
-			details: 'Details zeigen'
+			details: 'Details zeigen',
+			/** A task that asked people something (`nolune agent ask`) and waits for the answer. */
+			waiting: 'Wartet auf dich',
+			asks: 'Die Frage',
+			answerPlaceholder: 'Hier antworten',
+			answered: 'Gesendet. Sie macht mit deiner Antwort weiter.'
 		},
 		history: 'Dieser Chat ist von früher. Lies ihn hier, und sprich zu Hause mit nolune.',
 		goHome: 'Nach Hause'

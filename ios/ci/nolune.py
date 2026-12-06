@@ -57,11 +57,12 @@ CHATS = [
 ]
 
 
-def task(id, title, minutes, steps, status="running", result=None):
+def task(id, title, minutes, steps, status="running", result=None, question=None):
     return {
         "id": id, "name": id, "title": title, "status": status, "active": status == "running",
         "startedAt": NOW - minutes * MINUTE, "updatedAt": NOW - MINUTE, "conversationId": "task-" + id,
         "parentId": "home", "parentTitle": "Smiths", "steps": steps, "result": result, "error": None,
+        "question": question,
     }
 
 
@@ -77,6 +78,8 @@ TASKS = [
     task("agent-1", "Find a cheaper energy plan", 12, ["Reading last year's bills", "Comparing tariffs on three sites", "Writing up the three best"], status="done", result=PLANS),
     task("agent-2", "Book the Kyoto ryokan", 6, ["Searching ryokans near Gion", "Checking reviews for the top five"]),
     task("agent-3", "Plan Max's party", 3, ["Looking at the calendar for free Saturdays"]),
+    task("agent-4", "Book the Lisbon flight", 9, ["Comparing morning flights"], status="done",
+         question="Window or aisle?"),
 ]
 
 OUTBOX = {

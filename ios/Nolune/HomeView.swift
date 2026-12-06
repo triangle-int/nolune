@@ -38,6 +38,8 @@ struct HomeView: View {
 	}
 
 	private var running: [AgentTask] { family.tasks.filter(\.active) }
+	/// Around the avatar: tasks waiting on someone's answer first, then the working ones.
+	private var chips: [AgentTask] { family.tasks.filter(\.waiting) + running }
 
 	private var said: Presence.Said {
 		let state = chat.state
@@ -160,11 +162,11 @@ struct HomeView: View {
 		.overlay(alignment: .bottomLeading) { chip(1).offset(x: -64, y: -32) }
 		.overlay(alignment: .bottomTrailing) { chip(2).offset(x: 48, y: -8) }
 		.overlay(alignment: .topLeading) {
-			if running.count > Self.chips {
+			if chips.count > Self.chips {
 				Button {
-					openTask = running[Self.chips]
+					openTask = chips[Self.chips]
 				} label: {
-					Text("+\(running.count - Self.chips) more")
+					Text("+\(chips.count - Self.chips) more")
 						.foregroundStyle(palette.mutedForeground)
 						.chipStyle(palette)
 				}
@@ -176,18 +178,27 @@ struct HomeView: View {
 	}
 
 	@ViewBuilder private func chip(_ index: Int) -> some View {
-		if index < min(running.count, Self.chips) {
-			let task = running[index]
+		if index < min(chips.count, Self.chips) {
+			let task = chips[index]
 			Button {
 				openTask = task
 			} label: {
 				HStack(spacing: 6) {
-					ProgressView()
-						.controlSize(.mini)
+					if task.waiting {
+						Text(verbatim: "?")
+							.font(.system(size: 10, weight: .bold))
+							.foregroundStyle(.white)
+							.frame(width: 14, height: 14)
+							.background(Circle().fill(Color.orange))
+							.accessibilityLabel(Text("task.waiting", comment: "A task that waits for someone's answer"))
+					} else {
+						ProgressView()
+							.controlSize(.mini)
+					}
 					Text(verbatim: task.title)
 						.lineLimit(1)
 				}
-				.chipStyle(palette)
+				.chipStyle(palette, waiting: task.waiting)
 				.frame(maxWidth: 190)
 			}
 			.buttonStyle(.plain)
@@ -353,13 +364,17 @@ struct RoundButtonStyle: ButtonStyle {
 
 private extension View {
 	/// A task's chip around the avatar.
-	func chipStyle(_ palette: Palette) -> some View {
+	/// Waiting: amber, as it waits for someone's answer.
+	func chipStyle(_ palette: Palette, waiting: Bool = false) -> some View {
 		font(.system(size: 13))
 			.padding(.leading, 8)
 			.padding(.trailing, 12)
 			.padding(.vertical, 6)
-			.background(Capsule().fill(palette.background))
-			.overlay(Capsule().strokeBorder(palette.border))
+			.background(
+				Capsule().fill(palette.background)
+					.overlay(Capsule().fill(Color.orange.opacity(waiting ? 0.12 : 0)))
+			)
+			.overlay(Capsule().strokeBorder(waiting ? Color.orange.opacity(0.4) : palette.border))
 			.shadow(color: .black.opacity(0.08), radius: 2, y: 1)
 	}
 }

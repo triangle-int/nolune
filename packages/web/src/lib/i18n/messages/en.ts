@@ -410,7 +410,12 @@ export const en = {
 			steerPlaceholder: 'Tell this task something, like “green energy only”',
 			steered: 'Sent. It reads it at its next step.',
 			stop: 'Stop',
-			details: 'Show details'
+			details: 'Show details',
+			/** A task that asked people something (`nolune agent ask`) and waits for the answer. */
+			waiting: 'Waiting on you',
+			asks: 'It asks',
+			answerPlaceholder: 'Answer it here',
+			answered: 'Sent. It carries on with your answer.'
 		},
 		/** In an older chat, once the profile talks in one conversation. */
 		history: 'This chat is from before. Read it here, and talk to nolune at home.',

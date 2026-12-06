@@ -159,7 +159,11 @@ struct AgentTask: Decodable, Identifiable, Hashable {
 	let result: String?
 	/// Failed: what went wrong. Stopped: who stopped it.
 	let error: String?
+	/// What it asked people (`nolune agent ask`) and waits to hear back on.
+	let question: String?
 
+	/// It asked people something and waits for the answer.
+	var waiting: Bool { !active && question != nil }
 	var started: Date { Date(timeIntervalSince1970: startedAt / 1000) }
 }
 

@@ -39,6 +39,8 @@
 
 	const tasks = $derived(data.tasks as Task[]);
 	const running = $derived(tasks.filter((t) => t.active));
+	/** Around the avatar: tasks waiting on someone's answer first, then the working ones. */
+	const chips = $derived([...tasks.filter((t) => !t.active && t.question), ...running]);
 	const openTask = $derived(tasks.find((t) => t.id === openTaskId) ?? null);
 	/** Chips sit around the avatar; more than this many fold into "+N more". */
 	const CHIPS = 3;
@@ -218,29 +220,40 @@
 					<AssistantAvatar avatar={data.profile.avatar} {mood} size={120} class="block" />
 				</div>
 
-				{#each running.slice(0, CHIPS) as task, i (task.id)}
+				{#each chips.slice(0, CHIPS) as task, i (task.id)}
+					{@const waiting = !task.active}
 					<button
 						type="button"
 						onclick={() => (openTaskId = task.id)}
 						in:fade={{ duration: 150 }}
 						class="absolute {SPOTS[
 							i
-						]} flex max-w-52 items-center gap-1.5 rounded-full border bg-background py-1.5 pr-3 pl-2 text-[13px] shadow-sm hover:bg-muted"
+						]} flex max-w-52 items-center gap-1.5 rounded-full border py-1.5 pr-3 pl-2 text-[13px] shadow-sm {waiting
+							? 'border-amber-500/40 bg-amber-50 hover:bg-amber-100 dark:bg-amber-950 dark:hover:bg-amber-900'
+							: 'bg-background hover:bg-muted'}"
 					>
-						<span
-							class="size-3.5 shrink-0 animate-spin rounded-full border-2 border-muted border-t-primary border-r-primary"
-							aria-hidden="true"
-						></span>
+						{#if waiting}
+							<span
+								class="grid size-3.5 shrink-0 place-items-center rounded-full bg-amber-500 text-[10px] leading-none font-bold text-white"
+								aria-hidden="true">?</span
+							>
+							<span class="sr-only">{m.presence.task.waiting}:</span>
+						{:else}
+							<span
+								class="size-3.5 shrink-0 animate-spin rounded-full border-2 border-muted border-t-primary border-r-primary"
+								aria-hidden="true"
+							></span>
+						{/if}
 						<span class="truncate">{task.title}</span>
 					</button>
 				{/each}
-				{#if running.length > CHIPS}
+				{#if chips.length > CHIPS}
 					<button
 						type="button"
-						onclick={() => (openTaskId = running[CHIPS].id)}
+						onclick={() => (openTaskId = chips[CHIPS].id)}
 						class="absolute -top-2 -left-8 rounded-full border bg-background px-3 py-1.5 text-[13px] text-muted-foreground shadow-sm hover:bg-muted"
 					>
-						{m.presence.moreTasks(running.length - CHIPS)}
+						{m.presence.moreTasks(chips.length - CHIPS)}
 					</button>
 				{/if}
 			</div>

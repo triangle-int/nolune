@@ -29,6 +29,21 @@ struct TaskSheet: View {
 						Text(verbatim: task.title)
 							.font(.title3.weight(.semibold))
 					}
+					if task.waiting, let question = task.question {
+						VStack(alignment: .leading, spacing: 8) {
+							Text("task.asks", comment: "Above the question a task asked people")
+								.font(.caption.weight(.medium))
+								.textCase(.uppercase)
+								.foregroundStyle(Color.orange)
+							MarkdownView(text: question)
+								.frame(maxWidth: .infinity, alignment: .leading)
+								.padding(.horizontal, 16)
+								.padding(.vertical, 12)
+								.background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Color.orange.opacity(0.1)))
+								.overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Color.orange.opacity(0.3)))
+								.textSelection(.enabled)
+						}
+					}
 					steps
 					if task.status == "failed", let error = task.error {
 						Text(verbatim: error)
@@ -78,6 +93,7 @@ struct TaskSheet: View {
 	}
 
 	private var status: String {
+		if task.waiting { return String(localized: "task.waiting", defaultValue: "Waiting on you") }
 		switch task.status {
 		case "pending": return String(localized: "task.pending", defaultValue: "Starting")
 		case "running": return String(localized: "task.running", defaultValue: "Working")
@@ -116,8 +132,13 @@ struct TaskSheet: View {
 
 	private var footer: some View {
 		VStack(alignment: .leading, spacing: 12) {
-			if task.active {
-				TextField("Tell this task something, like “green energy only”", text: $steer)
+			if task.active || task.waiting {
+				TextField(
+					task.waiting
+						? String(localized: "task.answer", defaultValue: "Answer it here")
+						: String(localized: "Tell this task something, like “green energy only”"),
+					text: $steer
+				)
 					.submitLabel(.send)
 					.onSubmit(sendSteer)
 					.disabled(sending)
@@ -170,7 +191,9 @@ struct TaskSheet: View {
 		Task {
 			if await family.steer(task, text) {
 				steer = ""
-				note = String(localized: "Sent. It reads it at its next step.")
+				note = task.waiting
+					? String(localized: "task.answered", defaultValue: "Sent. It carries on with your answer.")
+					: String(localized: "Sent. It reads it at its next step.")
 			} else {
 				// Said here, as the alert behind the sheet wouldn't show.
 				note = family.problem
