@@ -14,6 +14,8 @@ struct ChatView: View {
 	let open: (URL) -> Bool
 	/// The chat was deleted from its menu.
 	let deleted: () -> Void
+	/// Opens the profile's home, from a chat that's history now.
+	var goHome: () -> Void = {}
 	@State private var preferences = Preferences()
 	@State private var following = true
 	@State private var away = false
@@ -28,12 +30,16 @@ struct ChatView: View {
 
 	private static let bottom = "bottom"
 
-	init(id: String, family: Family, open: @escaping (URL) -> Bool, deleted: @escaping () -> Void) {
+	init(id: String, family: Family, open: @escaping (URL) -> Bool, deleted: @escaping () -> Void, goHome: @escaping () -> Void = {}) {
 		_family = ObservedObject(wrappedValue: family)
 		_chat = StateObject(wrappedValue: Conversation(id: id, slug: family.slug ?? "", client: family.client))
 		self.open = open
 		self.deleted = deleted
+		self.goHome = goHome
 	}
+
+	/// A chat from before the profile's one conversation: to read, not to write in.
+	private var readOnly: Bool { family.chat(chat.id)?.isReadOnly == true }
 
 	private var context: ChatContext {
 		ChatContext(
@@ -125,9 +131,13 @@ struct ChatView: View {
 				}
 			}
 			.safeAreaInset(edge: .bottom, spacing: 0) {
-				ChatComposer(chat: chat, family: family) {
-					following = true
-					proxy.scrollTo(Self.bottom, anchor: .bottom)
+				if readOnly {
+					HistoryNote(goHome: goHome)
+				} else {
+					ChatComposer(chat: chat, family: family) {
+						following = true
+						proxy.scrollTo(Self.bottom, anchor: .bottom)
+					}
 				}
 			}
 		}
@@ -787,5 +797,26 @@ private struct ChatTail: View {
 	static func typing(_ names: [String]) -> String {
 		let list = ListFormatter.localizedString(byJoining: names)
 		return names.count == 1 ? String(localized: "\(list) is typing") : String(localized: "\(list) are typing")
+	}
+}
+
+/// Under a chat from before the one conversation, in place of the composer.
+private struct HistoryNote: View {
+	@Environment(\.palette) private var palette
+	let goHome: () -> Void
+
+	var body: some View {
+		VStack(spacing: 10) {
+			Text("This chat is from before. Read it here, and talk to nolune at home.")
+				.font(.subheadline)
+				.foregroundStyle(palette.mutedForeground)
+				.multilineTextAlignment(.center)
+			Button("Go home", action: goHome)
+				.buttonStyle(RoundButtonStyle(prominent: true))
+		}
+		.padding(16)
+		.frame(maxWidth: .infinity)
+		.background(palette.background)
+		.overlay(alignment: .top) { Divider() }
 	}
 }

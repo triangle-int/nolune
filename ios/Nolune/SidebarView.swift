@@ -122,8 +122,13 @@ struct SidebarView: View {
 
 	@ViewBuilder private var browsing: some View {
 		Section {
-			Label("New chat", systemImage: "square.and.pencil")
-				.tag(Destination.newChat)
+			if family.hasHome {
+				Label(String(localized: "sidebar.home", defaultValue: "Home"), systemImage: "house")
+					.tag(Destination.newChat)
+			} else {
+				Label("New chat", systemImage: "square.and.pencil")
+					.tag(Destination.newChat)
+			}
 			ForEach(WebPage.profilePages, id: \.self) { page in
 				Label(page.title, systemImage: page.symbol)
 					.tag(Destination.page(page))
@@ -151,10 +156,10 @@ struct SidebarView: View {
 				Label("New folder", systemImage: "folder.badge.plus")
 			}
 		}
-		Section("Chats") {
+		Section(family.hasHome ? LocalizedStringKey("History") : LocalizedStringKey("Chats")) {
 			let loose = chats(in: nil)
 			if loose.isEmpty, family.loaded {
-				Text("Your chats will show up here.")
+				Text(family.hasHome ? LocalizedStringKey("Chats from before the one conversation show up here.") : LocalizedStringKey("Your chats will show up here."))
 					.font(.footnote)
 					.foregroundStyle(.secondary)
 			}
@@ -292,9 +297,9 @@ struct SidebarView: View {
 			Button {
 				selection = .newChat
 			} label: {
-				Image(systemName: "square.and.pencil")
+				Image(systemName: family.hasHome ? "house" : "square.and.pencil")
 			}
-			.accessibilityLabel(Text("New chat"))
+			.accessibilityLabel(family.hasHome ? Text(String(localized: "sidebar.home", defaultValue: "Home")) : Text("New chat"))
 		}
 	}
 

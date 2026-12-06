@@ -2,7 +2,7 @@ name: iOS app
 
 # Builds nolune for iOS (ios/) and runs its tests on a simulator, builds it for a device as the App
 # Store gets it (unsigned: signing is Xcode's, ios/README.md), and keeps its screens as PNGs: the
-# first one; the native screens (sign-in, sidebar, chat, new chat, bell and a profile's pages, and
+# first one; the native screens (sign-in, sidebar, the home, chat, a chat from before, bell and a profile's pages, and
 # some in the dark theme) from a pretend nolune (ios/ci/nolune.py); the note an older nolune gets;
 # and today's web app (`-native NO`) with a page open. It builds the app's widgets and share extension with it, and
 # the macOS app's Sky.swift and Theme.swift.
@@ -103,7 +103,10 @@ jobs:
           screen sign-in -origin http://localhost:5780
           screen sidebar -origin http://localhost:5781
           screen chat -origin http://localhost:5781 -open /p/smiths/c/trip
-          screen new-chat -origin http://localhost:5781 -open /p/smiths
+          # The profile's home: its tasks around the avatar, and a result from the outbox.
+          screen home -origin http://localhost:5781 -open /p/smiths
+          # A chat from before the one conversation, to read.
+          screen history -origin http://localhost:5781 -open /p/smiths/c/rain
           screen bell -origin http://localhost:5781 -open '/p/smiths?notification=n2'
           screen memory -origin http://localhost:5781 -open /p/smiths/memory
           screen automations -origin http://localhost:5781 -open /p/smiths/automations
@@ -113,6 +116,7 @@ jobs:
           # The same colors in the dark theme.
           step xcrun simctl ui "$udid" appearance dark
           screen sidebar-dark -origin http://localhost:5781
+          screen home-dark -origin http://localhost:5781 -open /p/smiths
           screen chat-dark -origin http://localhost:5781 -open /p/smiths/c/trip
           screen memory-dark -origin http://localhost:5781 -open /p/smiths/memory
           step xcrun simctl ui "$udid" appearance light

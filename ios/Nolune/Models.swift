@@ -37,8 +37,14 @@ struct ChatSummary: Decodable, Identifiable, Hashable {
 	var folderId: String?
 	let updatedAt: Double
 	let running: Bool
+	/// The profile's one conversation, which the home shows; a nolune before it leaves it out.
+	var main: Bool? = nil
+	/// History from before the one conversation: to read, not to write in.
+	var readOnly: Bool? = nil
 
 	var updated: Date { Date(timeIntervalSince1970: updatedAt / 1000) }
+	var isMain: Bool { main == true }
+	var isReadOnly: Bool { readOnly == true }
 }
 
 struct ChatPage: Decodable {
@@ -95,4 +101,68 @@ struct Bell: Decodable, Equatable {
 struct ChatPlace: Decodable {
 	let slug: String
 	let conversationId: String
+}
+
+// MARK: - The presence home
+
+/**
+ * What waits for someone in a profile: `GET /api/p/<slug>/outbox`. The avatar says `top`, one
+ * thing at a time; `rest` waits behind it.
+ */
+struct Outbox: Decodable, Equatable {
+	struct Item: Decodable, Identifiable, Hashable {
+		/// What it is, as the outbox ranks it: `question`, `failure`, `result` or `update`.
+		enum Kind: String, Decodable {
+			case question, failure, result, update
+
+			init(from decoder: Decoder) throws {
+				self = Kind(rawValue: try decoder.singleValueContainer().decode(String.self)) ?? .update
+			}
+		}
+
+		let id: String
+		let title: String
+		let body: String
+		let kind: Kind
+		/// The task it came from, if one did.
+		let subagentId: String?
+		let createdAt: Double
+	}
+
+	let top: Item?
+	let rest: [Item]
+
+	static let empty = Outbox(top: nil, rest: [])
+}
+
+/**
+ * A subagent working for the profile, as people see it: `GET /api/p/<slug>/tasks`. (Not `Task`,
+ * which is Swift's.)
+ */
+struct AgentTask: Decodable, Identifiable, Hashable {
+	/// `pending`, `running`, `stopping`, `done`, `failed` or `stopped`.
+	let status: String
+	let id: String
+	let title: String
+	/// Still working, or about to.
+	let active: Bool
+	let startedAt: Double
+	let updatedAt: Double
+	/// Its own chat, with everything it did.
+	let conversationId: String
+	/// The chat whose agent started it.
+	let parentId: String
+	let parentTitle: String
+	/// What it did so far, oldest first, in the words the agent gave each step.
+	let steps: [String]
+	/// Done: its last message. Failed or stopped: what it last wrote, if anything.
+	let result: String?
+	/// Failed: what went wrong. Stopped: who stopped it.
+	let error: String?
+
+	var started: Date { Date(timeIntervalSince1970: startedAt / 1000) }
+}
+
+struct AgentTasks: Decodable {
+	let tasks: [AgentTask]
 }

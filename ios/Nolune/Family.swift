@@ -31,6 +31,14 @@ final class Family: ObservableObject {
 	}
 	/// What a chat in the open profile can use, and its new chats start with.
 	@Published private(set) var options: ChatOptions?
+	/// The open profile's one conversation, on a nolune with the presence home (`home`); nil before
+	/// it loads, or when the nolune has no models set up yet (`noModels`).
+	@Published private(set) var mainChat: ChatSummary?
+	@Published private(set) var noModels = false
+	/// What the open profile's avatar says, and what waits behind it.
+	@Published private(set) var outbox = Outbox.empty
+	/// The open profile's tasks: working ones, then those that ended in the last day.
+	@Published private(set) var tasks: [AgentTask] = []
 	/// Loaded once, at least.
 	@Published private(set) var loaded = false
 	/// What went wrong with something the person did, to show them.
@@ -58,6 +66,9 @@ final class Family: ObservableObject {
 	}
 
 	var profile: Profile? { profiles.first { $0.slug == slug } }
+
+	/// The nolune talks in one conversation per profile, at home, with its outbox and tasks.
+	var hasHome: Bool { can("home") }
 
 	private var profileKey: String { "profile \(client.origin.absoluteString)" }
 
@@ -122,7 +133,8 @@ final class Family: ObservableObject {
 			async let folders = client.folders(slug)
 			let (first, list) = try await (page, folders)
 			guard slug == self.slug else { return }
-			chats = first.chats
+			// The one conversation is the home, not a chat in the list.
+			chats = first.chats.filter { !$0.isMain }
 			more = first.next
 			self.folders = list
 			running = Set(first.chats.filter(\.running).map(\.id)).union(running)
@@ -130,6 +142,45 @@ final class Family: ObservableObject {
 			// Cancelled with the stream that asked for it, as `listen` follows anew: nothing went wrong.
 			if !error.isCancellation { problem = error.localizedDescription }
 		}
+		await reloadHome()
+	}
+
+	/**
+	 * The home's conversation, outbox and tasks. Asking for the conversation the first time makes it,
+	 * which turns the profile's chats so far into history, as opening the web home does.
+	 */
+	func reloadHome() async {
+		guard hasHome, let slug else { return }
+		let client = self.client
+		if mainChat == nil {
+			do {
+				let main = try await client.mainChat(slug)
+				guard slug == self.slug else { return }
+				mainChat = main
+				noModels = false
+				// The chats so far are history now.
+				if let page = try? await client.chats(slug), slug == self.slug {
+					chats = page.chats.filter { !$0.isMain }
+					more = page.next
+				}
+			} catch let refusal as Refusal where refusal.status == 409 {
+				noModels = true
+			} catch {
+				if !error.isCancellation { problem = error.localizedDescription }
+			}
+		}
+		await reloadOutbox()
+		await reloadTasks()
+	}
+
+	func reloadOutbox() async {
+		guard hasHome, let slug, let outbox = try? await client.outbox(slug), slug == self.slug else { return }
+		self.outbox = outbox
+	}
+
+	func reloadTasks() async {
+		guard hasHome, let slug, let tasks = try? await client.tasks(slug), slug == self.slug else { return }
+		self.tasks = tasks
 	}
 
 	/// The next page of chats, as the list scrolls to its end.
@@ -139,7 +190,7 @@ final class Family: ObservableObject {
 			let page = try await client.chats(slug, after: after)
 			guard slug == self.slug, after == more else { return }
 			let known = Set(chats.map(\.id))
-			chats += page.chats.filter { !known.contains($0.id) }
+			chats += page.chats.filter { !known.contains($0.id) && !$0.isMain }
 			more = page.next
 		} catch {
 			if !error.isCancellation { problem = error.localizedDescription }
@@ -164,6 +215,7 @@ final class Family: ObservableObject {
 		slug = profile
 		defaults.set(profile, forKey: profileKey)
 		(chats, more, folders, running, options) = ([], nil, [], [], nil)
+		(mainChat, noModels, outbox, tasks) = (nil, false, .empty, [])
 		listenToRunning()
 		await reloadProfile()
 	}
@@ -185,7 +237,10 @@ final class Family: ObservableObject {
 					guard let event = try? JSONDecoder().decode(Event.self, from: data) else { return }
 					switch event.type {
 					case "profiles": await family.reloadProfiles()
-					case "notifications": await family.reloadBell()
+					case "notifications":
+						await family.reloadBell()
+						await family.reloadOutbox()
+					case "tasks": await family.reloadTasks()
 					default: break
 					}
 				}
@@ -317,9 +372,11 @@ final class Family: ObservableObject {
 		var started: ChatSummary?
 		_ = await act {
 			let summary = try await client.startChat(slug, chat)
+			started = summary
+			// A nolune with a home sends it to the one conversation, which isn't in the list.
+			guard !summary.isMain else { return }
 			chats.removeAll { $0.id == summary.id }
 			chats.insert(summary, at: 0)
-			started = summary
 		}
 		if let started, chat.text?.isEmpty == false || chat.uploads?.isEmpty == false {
 			startLiveActivity(started.id, title: started.title)
@@ -403,6 +460,29 @@ final class Family: ObservableObject {
 	func clearBell() async -> Bool {
 		bell.items = []
 		return await act { try await client.clearBell() }
+	}
+
+	/// Someone dealt with what the avatar said: the next thing comes up, for everyone in the profile.
+	func handled(_ item: Outbox.Item) async {
+		if outbox.top?.id == item.id {
+			outbox = Outbox(top: outbox.rest.first, rest: Array(outbox.rest.dropFirst()))
+		}
+		try? await client.handled(item.id)
+		await reloadOutbox()
+	}
+
+	/// Tells a task something. True once it's sent.
+	func steer(_ task: AgentTask, _ text: String) async -> Bool {
+		guard let slug else { return false }
+		let sent = await act { try await client.steer(slug, task: task.id, text: text) }
+		await reloadTasks()
+		return sent
+	}
+
+	func stop(_ task: AgentTask) async {
+		guard let slug else { return }
+		_ = await act { try await client.stop(slug, task: task.id) }
+		await reloadTasks()
 	}
 
 	/// Continues a notification as a chat, opening the profile it's in.

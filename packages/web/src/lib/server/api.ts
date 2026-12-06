@@ -18,7 +18,8 @@ export const CAPABILITIES = [
 	'profile',
 	'folders',
 	'images',
-	'activities'
+	'activities',
+	'home'
 ] as const;
 
 /** A page of chats at most, and when the app doesn't say. */
