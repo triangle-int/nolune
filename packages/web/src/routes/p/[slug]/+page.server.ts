@@ -7,13 +7,15 @@ import {
 	outboxFor,
 	sendMessage
 } from '@nolune/core';
+import { translations } from '$lib/i18n';
 import { requireProfile } from '$lib/server/access';
+import { chatPageData } from '$lib/server/chat-page';
 import type { Actions, PageServerLoad } from './$types';
 
 /**
- * The profile's home: its assistant, present, saying one thing at a time (the outbox's top item,
- * or its last reply), its tasks around it, and a box to talk to it in its one conversation. Opening
- * it the first time makes that conversation, and the chats from before become history.
+ * The profile's home: its one conversation as a chat, its assistant and name on top with its
+ * tasks under them, and the outbox's top item over the composer. Opening it the first time makes
+ * that conversation, and the chats from before become history.
  */
 export const load: PageServerLoad = ({ locals, params, depends }) => {
 	// Pushed by /api/events as the outbox and the tasks change.
@@ -21,11 +23,9 @@ export const load: PageServerLoad = ({ locals, params, depends }) => {
 	const { user, profile } = requireProfile(locals, params.slug);
 	const main = getDefaultPreset() ? mainConversation(profile, user.id) : undefined;
 	return {
-		mainId: main?.id ?? null,
+		main: main ? chatPageData(main, translations(locals.locale).m) : null,
 		outbox: outboxFor(user.id, profile.id),
-		tasks: listTasks(profile.id),
-		// Picks the greeting, so the page the server renders and the browser's show the same one.
-		greetingSeed: Math.random()
+		tasks: listTasks(profile.id)
 	};
 };
 
