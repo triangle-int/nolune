@@ -1,5 +1,10 @@
 import { error, json } from '@sveltejs/kit';
-import { getDefaultPreset, listConversations, runningConversationIds } from '@nolune/core';
+import {
+	findMainConversation,
+	getDefaultPreset,
+	listConversations,
+	runningConversationIds
+} from '@nolune/core';
 import { translations } from '$lib/i18n';
 import { requireProfile } from '$lib/server/access';
 import { DEFAULT_CHATS, MAX_CHATS, chatSummary, decodeCursor, encodeCursor } from '$lib/server/api';
@@ -28,12 +33,16 @@ export const GET: RequestHandler = ({ params, locals, url }) => {
 };
 
 /**
- * Starts a chat, as the new chat's page does: with the default model unless `preset` names one,
+ * Starts a chat, as the new chat's page does (409 once the profile has its one conversation): with the default model unless `preset` names one,
  * in `folder` if given, with `text` and `uploads` (ids from /api/p/<slug>/uploads) as its first
  * message when there are any.
  */
 export const POST: RequestHandler = async ({ params, locals, request }) => {
 	const { user, profile } = requireProfile(locals, params.slug);
+	// Once a profile has its one conversation, people talk there; topics become tasks.
+	if (findMainConversation(profile.id)) {
+		error(409, 'This profile talks in one conversation now: GET /api/p/<slug>/main.');
+	}
 	const parsed: unknown = await request.json().catch(() => null);
 	const body =
 		parsed && typeof parsed === 'object' && !Array.isArray(parsed)

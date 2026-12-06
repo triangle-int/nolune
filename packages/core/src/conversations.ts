@@ -212,6 +212,8 @@ export function createConversation(
 		effort?: Effort;
 		title?: string;
 		hidden?: boolean;
+		/** The profile's one conversation: only mainConversation (main-conversation.ts) makes it. */
+		main?: boolean;
 		/** A folder of the profile: the chat starts in it, with its instructions and files. */
 		folderId?: string | null;
 		cacheTtl?: CacheTtl;
@@ -243,6 +245,8 @@ export function createConversation(
 		cacheTtl: input.cacheTtl ?? '1h',
 		commandMode: input.commandMode ?? null,
 		hidden: input.hidden ?? false,
+		main: input.main ?? false,
+		readOnly: false,
 		learnedSeq: null,
 		createdBy: input.userId,
 		createdAt: now,
@@ -274,6 +278,8 @@ export function listConversations(
 			title: conversation.title,
 			presetName: conversation.presetName,
 			folderId: conversation.folderId,
+			main: conversation.main,
+			readOnly: conversation.readOnly,
 			updatedAt: conversation.updatedAt
 		})
 		.from(conversation)

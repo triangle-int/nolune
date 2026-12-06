@@ -1502,6 +1502,12 @@ automations, it's a CLI command and a built-in skill (`subagents`), not a tool.
   knows), with the task as `subagentId`. `GET /api/p/<slug>/outbox` returns `{ top, rest }` for the
   signed-in person, minus what they dismissed; `POST /api/notifications/<id>/handled` takes one out
   for everyone in the profile (it stays in the bell), and `/api/events` says `notifications`.
+- **One conversation per profile** (`main-conversation.ts`): people talk to nolune in the
+  profile's one conversation, and topics live as tasks rather than chats of their own.
+  `GET /api/p/<slug>/main` returns it, made with the default model the first time it's asked for;
+  that also turns the profile's visible chats so far into history (`readOnly`), which people read
+  but can't write in or retry (403). After that, starting a chat answers 409. Background runs and
+  subagents keep their hidden conversations. Chat summaries carry `main` and `readOnly`.
 - After a restart, subagents that were working start again (their interrupted commands get the
   usual result). A deleted chat takes its subagents' conversations with it; subagents are hidden
   conversations, so they're also deleted after 30 idle days.
