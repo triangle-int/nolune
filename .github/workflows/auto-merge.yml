@@ -24,8 +24,15 @@ jobs:
     if: github.event.pull_request.draft == false && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.auto_merge == null
     runs-on: ubuntu-latest
     steps:
-      - run: gh pr merge --auto --squash "$PR" --repo "$REPO"
+      # Not `gh pr merge --auto`: when the repository doesn't allow auto-merge, or main requires no
+      # checks, that merges at once, before CI has run. This mutation fails instead.
+      - run: |
+          gh api graphql -f id="$PR_ID" -f query='
+            mutation($id: ID!) {
+              enablePullRequestAutoMerge(input: { pullRequestId: $id, mergeMethod: SQUASH }) {
+                clientMutationId
+              }
+            }'
         env:
           GH_TOKEN: ${{ secrets.AUTO_MERGE_TOKEN || github.token }}
-          PR: ${{ github.event.pull_request.number }}
-          REPO: ${{ github.repository }}
+          PR_ID: ${{ github.event.pull_request.node_id }}
