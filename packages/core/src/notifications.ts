@@ -23,6 +23,9 @@ export interface NotificationItem {
 	title: string;
 	body: string;
 	level: Notification['level'];
+	kind: Notification['kind'];
+	/** The task it came from, if one did (see tasks.ts). */
+	subagentId: string | null;
 	createdAt: number;
 	profile: { slug: string; name: string; avatar: Avatar };
 	/** Set once someone continued it: the conversation to open. */
@@ -47,8 +50,10 @@ export function createNotification(input: {
 	title: string;
 	body: string;
 	level?: Notification['level'];
+	kind?: Notification['kind'];
 	triggerId?: string | null;
 	conversationId?: string | null;
+	subagentId?: string | null;
 }): Notification {
 	const row = getDb()
 		.insert(notification)
@@ -57,6 +62,8 @@ export function createNotification(input: {
 			profileId: input.profileId,
 			triggerId: input.triggerId ?? null,
 			conversationId: input.conversationId ?? null,
+			subagentId: input.subagentId ?? null,
+			kind: input.kind ?? 'update',
 			title: input.title,
 			body: input.body,
 			level: input.level ?? 'info',
@@ -90,6 +97,26 @@ function visibleTo(userId: string) {
 		.$dynamic();
 }
 
+type VisibleRow = {
+	notification: Notification;
+	profile: typeof profile.$inferSelect;
+	hidden: boolean | null;
+};
+
+function toItem({ notification: n, profile: p, hidden }: VisibleRow): NotificationItem {
+	return {
+		id: n.id,
+		title: n.title,
+		body: n.body,
+		level: n.level,
+		kind: n.kind,
+		subagentId: n.subagentId,
+		createdAt: n.createdAt.getTime(),
+		profile: { slug: p.slug, name: p.name, avatar: p.avatar },
+		conversationId: hidden === false ? n.conversationId : null
+	};
+}
+
 /** Newest first, from every profile the user is a member of, minus the ones they dismissed. */
 export function listNotificationsForUser(
 	userId: string,
@@ -106,15 +133,7 @@ export function listNotificationsForUser(
 		.where(eq(notificationSeen.userId, userId))
 		.get();
 	return {
-		items: rows.map(({ notification: n, profile: p, hidden }) => ({
-			id: n.id,
-			title: n.title,
-			body: n.body,
-			level: n.level,
-			createdAt: n.createdAt.getTime(),
-			profile: { slug: p.slug, name: p.name, avatar: p.avatar },
-			conversationId: hidden === false ? n.conversationId : null
-		})),
+		items: rows.map(toItem),
 		seenAt: seen?.seenAt.getTime() ?? 0
 	};
 }
@@ -209,6 +228,61 @@ export function continueNotification(
 		.run();
 	changed(n.profileId);
 	return { slug: p.slug, conversationId: conv.id };
+}
+
+/** How the outbox ranks kinds: what waits on someone first, then what went wrong, then results. */
+export const OUTBOX_RANK: Record<Notification['kind'], number> = {
+	question: 0,
+	failure: 1,
+	result: 2,
+	update: 3
+};
+
+/** At most this many items come back in an outbox; the rest wait their turn. */
+export const OUTBOX_LIMIT = 20;
+
+/**
+ * The profile's outbox as this user sees it: notifications nobody has handled yet and they did not
+ * dismiss, ranked by kind (`OUTBOX_RANK`), newest first within a kind. The avatar says `top`, one
+ * thing at a time; `rest` waits behind it.
+ */
+export function outboxFor(
+	userId: string,
+	profileId: string
+): { top: NotificationItem | null; rest: NotificationItem[] } {
+	const rows = visibleTo(userId)
+		.where(
+			and(
+				eq(notification.profileId, profileId),
+				isNull(notificationDismissal.notificationId),
+				isNull(notification.handledAt)
+			)
+		)
+		.orderBy(desc(notification.createdAt))
+		.all();
+	const items = rows
+		.map(toItem)
+		// Array sort is stable, so newest first holds within a kind.
+		.sort((a, b) => OUTBOX_RANK[a.kind] - OUTBOX_RANK[b.kind])
+		.slice(0, OUTBOX_LIMIT);
+	return { top: items[0] ?? null, rest: items.slice(1) };
+}
+
+/**
+ * Takes the notification out of the profile's outbox for everyone: someone answered it, opened it
+ * or set it aside. It stays in the bell. False if the user can't see it.
+ */
+export function handleNotification(id: string, userId: string, by: string): boolean {
+	const found = visibleTo(userId).where(eq(notification.id, id)).get();
+	if (!found) return false;
+	if (found.notification.handledAt) return true;
+	getDb()
+		.update(notification)
+		.set({ handledAt: new Date(), handledBy: by })
+		.where(eq(notification.id, id))
+		.run();
+	changed(found.notification.profileId);
+	return true;
 }
 
 export function pruneNotifications(before: Date): void {

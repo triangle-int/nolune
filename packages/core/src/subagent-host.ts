@@ -1,5 +1,5 @@
 import { hasBackgroundCommands, stopBackgroundCommands } from './background.ts';
-import type { DisplayMessage } from './conversations.ts';
+import { getConversation, type DisplayMessage } from './conversations.ts';
 import {
 	isRunning,
 	kick,
@@ -14,13 +14,15 @@ import {
 	activeSubagents,
 	appendSubagentLog,
 	isActive,
+	lastSubagentMessage,
 	setSubagentStatus,
 	settleSubagent,
 	subagentByConversation,
 	subagentsWithStatus,
 	type Subagent
 } from './subagents.ts';
-import { tasksChanged } from './tasks.ts';
+import { createNotification } from './notifications.ts';
+import { taskTitle, tasksChanged } from './tasks.ts';
 
 /**
  * Gateway only: runs the subagents `nolune agent run` asks for (subagents.ts). A pending subagent has
@@ -56,6 +58,33 @@ function markStopped(s: Subagent): void {
 	tasksChanged(s.parentId);
 }
 
+/**
+ * A `--report` task that ended: its result, or what went wrong, goes to the profile's outbox. A
+ * stopped one doesn't: someone stopped it, so they know.
+ */
+function reportToOutbox(
+	s: Subagent,
+	status: 'done' | 'failed' | 'stopped',
+	why: string | null
+): void {
+	if (status === 'stopped') return;
+	const profileId = getConversation(s.conversationId)?.profileId;
+	if (!profileId) return;
+	const last = lastSubagentMessage(s);
+	createNotification({
+		profileId,
+		title: taskTitle(s),
+		body:
+			status === 'done'
+				? last || 'Finished without writing anything.'
+				: `It failed: ${why ?? 'unknown error'}`,
+		level: status === 'failed' ? 'error' : 'info',
+		kind: status === 'failed' ? 'failure' : 'result',
+		conversationId: s.conversationId,
+		subagentId: s.id
+	});
+}
+
 /** When a subagent's loop ends, its work is over unless something is still coming its way. */
 export function finishSubagent(conversationId: string, error: string | null): void {
 	const s = subagentByConversation(conversationId);
@@ -86,6 +115,7 @@ export function finishSubagent(conversationId: string, error: string | null): vo
 			? `\n=== ${clock()} · done. Its last message above is its result.\n`
 			: `\n=== ${clock()} · ${status}: ${why}\n`
 	);
+	if (s.report) reportToOutbox(s, status, why);
 	refreshBackground(s.parentId);
 	tasksChanged(s.parentId);
 }

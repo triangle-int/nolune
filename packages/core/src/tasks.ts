@@ -61,6 +61,11 @@ export function tasksChanged(conversationId: string): void {
 	if (profileId) emitter.emit('changed', profileId);
 }
 
+/** A task's title, as the task list shows it. */
+export function taskTitle(s: Subagent): string {
+	return titleOf(s, getConversation(s.conversationId)?.title);
+}
+
 /** The words a task title gives: its conversation's title without the `agent-1: ` in front. */
 function titleOf(s: Subagent, convTitle: string | undefined): string {
 	const prefix = `${s.name}: `;

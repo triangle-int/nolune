@@ -374,6 +374,7 @@ export {
 	listTasks,
 	onTasksChanged,
 	taskSteps,
+	taskTitle,
 	tasksChanged,
 	type Task,
 	type TaskStatus
@@ -585,9 +586,13 @@ export {
 	continueNotification,
 	dismissAllNotifications,
 	dismissNotification,
+	handleNotification,
 	listNotificationsForUser,
 	markNotificationsSeen,
 	onNotificationsChanged,
+	OUTBOX_LIMIT,
+	OUTBOX_RANK,
+	outboxFor,
 	type Notification,
 	type NotificationItem
 } from './notifications.ts';

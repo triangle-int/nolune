@@ -1495,6 +1495,13 @@ automations, it's a CLI command and a built-in skill (`subagents`), not a tool.
   ends, its result. `GET /api/p/<slug>/tasks` lists the ones working, then those that ended in the
   last day; `/api/events` says `tasks` whenever one starts, takes a step or ends, and
   `POST /api/p/<slug>/tasks/<id>/stop` stops one as Stop in its chat does.
+- **The outbox** is the profile's notifications that nobody has dealt with yet, ranked for the
+  avatar to say one at a time: questions, then failures, then results, then updates (each
+  notification has a `kind`), newest first within a kind. `nolune agent run --report` makes a task
+  whose result, or failure, goes there when it ends (a stopped one doesn't: whoever stopped it
+  knows), with the task as `subagentId`. `GET /api/p/<slug>/outbox` returns `{ top, rest }` for the
+  signed-in person, minus what they dismissed; `POST /api/notifications/<id>/handled` takes one out
+  for everyone in the profile (it stays in the bell), and `/api/events` says `notifications`.
 - After a restart, subagents that were working start again (their interrupted commands get the
   usual result). A deleted chat takes its subagents' conversations with it; subagents are hidden
   conversations, so they're also deleted after 30 idle days.

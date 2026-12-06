@@ -18,12 +18,14 @@ import type { Io } from './io.ts';
 
 export const AGENT_HELP = `Subagents (in agent commands: agents that work on a task in the background, in a
 conversation of their own that starts with only the task)
-  nolune agent run [<id>] --prompt "<task>" [--preset NAME] [--effort LEVEL]
+  nolune agent run [<id>] --prompt "<task>" [--preset NAME] [--effort LEVEL] [--report]
                                              start a subagent, or give one that finished more work;
                                              prints its id and its log file (--prompt - reads stdin).
                                              It uses this chat's model and reasoning unless given:
                                              --preset takes a name from \`nolune preset list\`, --effort
-                                             one of ${EFFORTS.join(', ')}
+                                             one of ${EFFORTS.join(', ')}. --report: when it's done or
+                                             fails, its result also goes to the profile's outbox,
+                                             for people to see without asking
   nolune agent watch <id>                    wait until it's done and print its last message; run
                                              it with run_in_background to be told when it's done
   nolune agent steer <id> --prompt "<message>"
@@ -75,13 +77,14 @@ export async function agentCommand(
 		options: {
 			prompt: { type: 'string' },
 			preset: { type: 'string' },
-			effort: { type: 'string' }
+			effort: { type: 'string' },
+			report: { type: 'boolean' }
 		}
 	});
 	switch (action) {
 		case 'run': {
 			const usage =
-				'nolune agent run [<id>] --prompt "<task>" [--preset NAME] [--effort LEVEL] (--prompt - reads stdin)';
+				'nolune agent run [<id>] --prompt "<task>" [--preset NAME] [--effort LEVEL] [--report] (--prompt - reads stdin)';
 			const prompt = await promptFrom(io, values.prompt, usage);
 			if (values.effort !== undefined && !EFFORTS.includes(values.effort as Effort)) {
 				throw new Error(`--effort must be one of ${EFFORTS.join(', ')}.`);
@@ -96,7 +99,8 @@ export async function agentCommand(
 				prompt,
 				// Names as `nolune preset list` shows them; an unknown one says to look there.
 				presetId: values.preset ? resolvePreset(values.preset)?.id : undefined,
-				effort: values.effort as Effort | undefined
+				effort: values.effort as Effort | undefined,
+				report: values.report
 			});
 			const model = `${conversation.presetName}, reasoning ${conversation.effort}`;
 			io.log(

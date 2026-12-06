@@ -620,6 +620,11 @@ export const subagent = sqliteTable(
 		}).notNull(),
 		/** Failed: what went wrong. Stopped: who stopped it. */
 		error: text('error'),
+		/**
+		 * Its result goes to the profile's outbox (notifications.ts) when it ends, for people to see,
+		 * not only back to the agent that started it (`nolune agent run --report`).
+		 */
+		report: integer('report', { mode: 'boolean' }).notNull().default(false),
 		createdAt: integer('created_at', { mode: 'timestamp_ms' }).default(now).notNull(),
 		updatedAt: integer('updated_at', { mode: 'timestamp_ms' }).default(now).notNull()
 	},
@@ -647,6 +652,19 @@ export const notification = sqliteTable(
 		level: text('level', { enum: ['info', 'error'] })
 			.notNull()
 			.default('info'),
+		/**
+		 * What it is in the outbox, which ranks it for the avatar to say: `question` (something waits
+		 * on an answer), `failure` (a task failed), `result` (a task's result), `update` (anything
+		 * else, like an automation's message).
+		 */
+		kind: text('kind', { enum: ['question', 'failure', 'result', 'update'] })
+			.notNull()
+			.default('update'),
+		/** The task it came from, if one did. */
+		subagentId: text('subagent_id').references(() => subagent.id, { onDelete: 'set null' }),
+		/** When someone in the profile dealt with it (answered, opened or set it aside), and who. */
+		handledAt: integer('handled_at', { mode: 'timestamp_ms' }),
+		handledBy: text('handled_by'),
 		createdAt: integer('created_at', { mode: 'timestamp_ms' }).default(now).notNull()
 	},
 	(table) => [index('notification_profileId_idx').on(table.profileId, table.createdAt)]
