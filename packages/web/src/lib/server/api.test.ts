@@ -70,7 +70,8 @@ describe('/api/version', () => {
 				'profile',
 				'folders',
 				'images',
-				'activities'
+				'activities',
+				'home'
 			]
 		});
 	});

@@ -79,6 +79,15 @@ describe('what the note-taker saved', () => {
 	});
 });
 
+describe('when a reply was written', () => {
+	it('is its last saved row, and nothing while none is saved', () => {
+		const [, reply] = buildTranscript([human(1, 'Hi'), said(2, 'One'), said(4, 'Two')], [], false);
+		expect((reply as Reply).at).toBe(4);
+		const [, live] = buildTranscript([human(1, 'Hi')], [{ type: 'text', text: 'Th' }], true);
+		expect((live as Reply).at).toBe(0);
+	});
+});
+
 describe('summaries of the conversation', () => {
 	const usage = (input: number, output: number) => ({ input, cacheRead: 0, cacheWrite: 0, output });
 

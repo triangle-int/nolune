@@ -2719,8 +2719,9 @@ when they like, so an app asks each one what it serves.
 - **`GET /api/version`** answers anyone with `{ version, api }`: nolune's version and the level of
   this JSON (`API_LEVEL` in `packages/web/src/lib/server/api.ts`). Signed in, it adds
   `capabilities`: what an app can show natively: `chats`, `notifications`, `transcript`, a
-  profile's pages (`memory`, `automations`, `skills`, `profile`, `folders`, `images`), and Live
-  Activities (`activities`). A change an app
+  profile's pages (`memory`, `automations`, `skills`, `profile`, `folders`, `images`), Live
+  Activities (`activities`), and the presence home (`home`: a profile's one conversation, its
+  outbox and its tasks, below). A change an app
   would notice, to an endpoint below or to what it answers, raises the level, and an app shows
   natively only what a nolune's level and capabilities cover, the web page otherwise. Adding a
   field doesn't raise it: apps ignore what they don't know.
@@ -2751,6 +2752,13 @@ when they like, so an app asks each one what it serves.
   JSON already, under `/api/c/<id>/`.
 - **The bell.** `GET /api/notifications` lists it, with when the person last opened it; dismissing,
   clearing and marking it seen were JSON already.
+- **The presence home** (`home`). `GET /api/p/<slug>/main` is the profile's one conversation, made
+  the first time it's asked for (409 with no models set up); read and write it as any chat. Chats
+  from before it come with `readOnly`, and the main one with `main`, which the chat list leaves out.
+  `GET /api/p/<slug>/outbox` is what the avatar says (`top`) and what waits behind it (`rest`);
+  `POST /api/notifications/<id>/handled` takes one out for everyone. `GET /api/p/<slug>/tasks`
+  lists the profile's tasks, with `/steer` (`{ text }`) and `/stop` on one. `/api/events` says
+  `notifications` and `tasks` when they change.
 - **A chat's transcript** comes built, so an app doesn't group steps into replies itself:
   `GET /api/c/<id>/transcript` is a chat's event stream like `/events`, whose snapshot carries the
   transcript (`entries`, as `buildTranscript` makes them, and `results`, the commands' output by
@@ -2865,6 +2873,14 @@ rather than chrome of their own, and controls of their own that float over conte
     The profiles' assistants are drawn as the web draws them: `scripts/ios-avatars.ts` turns the
     glyphs in `packages/core/src/avatars.ts` and their colors into Swift (`Avatars.swift`), and a
     test keeps it current.
+  - **The home** (`HomeView.swift`), on a nolune with one (`home`), is the web home's: the
+    profile's avatar with its working tasks as chips around it, and one thing it says at a time
+    (`Presence.swift`, the web's `presence.ts`): a question or result from the outbox with Reply,
+    Got it and Open, its last reply while it's fresh, or a greeting, with anything richer in a card
+    under the line that folds past a few lines. The composer writes to the one conversation, and
+    Whole conversation opens it as a chat. A task opens in a sheet (`TaskSheet.swift`) with its
+    steps, result, a box to steer it, its own chat and Stop. It's where the app opens, the
+    sidebar's first row (Home); chats from before are History, read-only, with a way home.
   - **A chat** (`ChatView.swift`) follows `/api/c/<id>/transcript` (`Conversation.swift`, keeping
     it as the page keeps its ChatState: `Transcript.swift`). Replies are Markdown, read in blocks
     as `marked` reads them (`Markdown.swift`: paragraphs, headings, lists and tasks, quotes, rules,
