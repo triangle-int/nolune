@@ -36,6 +36,8 @@ export interface Task {
 	result: string | null;
 	/** Failed: what went wrong. Stopped: who stopped it. */
 	error: string | null;
+	/** What it asked people (`nolune agent ask`) and waits to hear back on. */
+	question: string | null;
 }
 
 /** Finished tasks stay in the list this long, so people see what came of them. */
@@ -106,8 +108,10 @@ function toTask(s: Subagent): Task {
 		parentId: s.parentId,
 		parentTitle: parent?.title ?? '',
 		steps: taskSteps(s.conversationId),
-		result: active ? null : lastSubagentMessage(s) || null,
-		error: s.error
+		// Waiting for an answer: its last message is about the question, not a result.
+		result: active || s.question ? null : lastSubagentMessage(s) || null,
+		error: s.error,
+		question: active ? null : s.question
 	};
 }
 

@@ -183,6 +183,13 @@
 			"when": 1796559333771,
 			"tag": "0025_main_conversation",
 			"breakpoints": true
+		},
+		{
+			"idx": 26,
+			"version": "6",
+			"when": 1796567629688,
+			"tag": "0026_subagent_question",
+			"breakpoints": true
 		}
 	]
 }

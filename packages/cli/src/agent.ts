@@ -8,6 +8,7 @@ import {
 	requestSubagentStop,
 	resolvePreset,
 	runSubagent,
+	askPeople,
 	steerSubagent,
 	subagentLogPath,
 	subagentResult,
@@ -31,7 +32,10 @@ conversation of their own that starts with only the task)
   nolune agent steer <id> --prompt "<message>"
                                              message a subagent while it works
   nolune agent stop <id>
-  nolune agent list`;
+  nolune agent list
+  nolune agent ask --prompt "<question>"     in a subagent started with --report: ask the profile's
+                                             people something only they can answer, then end your
+                                             turn; their answer comes back as more work`;
 
 const WATCH_POLL_MS = 1000;
 
@@ -113,7 +117,19 @@ export async function agentCommand(
 				);
 			}
 			io.log(
-				`To be told when it's done, run \`nolune agent watch ${s.name}\` with run_in_background: its last message becomes that command's output. Steer it while it works with \`nolune agent steer ${s.name} --prompt "..."\`.`
+				s.report
+					? `Its result goes to the profile's outbox when it's done, for people to see on the home: no need to watch it. Steer it while it works with \`nolune agent steer ${s.name} --prompt "..."\`.`
+					: `To be told when it's done, run \`nolune agent watch ${s.name}\` with run_in_background: its last message becomes that command's output. Steer it while it works with \`nolune agent steer ${s.name} --prompt "..."\`.`
+			);
+			return;
+		}
+
+		case 'ask': {
+			const usage = 'nolune agent ask --prompt "<question>" (or --prompt - to read stdin)';
+			const question = await promptFrom(io, values.prompt, usage);
+			askPeople(parentId(io), question);
+			io.log(
+				"Asked. The question is on the profile's home now. End your turn here: their answer comes back to you as more work."
 			);
 			return;
 		}
@@ -159,8 +175,11 @@ export async function agentCommand(
 			for (const s of all) {
 				const conv = getConversation(s.conversationId);
 				const status = s.error && s.status !== 'done' ? `${s.status} (${s.error})` : s.status;
-				io.log(`${s.name}  ${status}`);
+				io.log(
+					`${s.name}  ${s.question && s.status === 'done' ? 'waiting for an answer' : status}`
+				);
 				if (conv?.title) io.log(`  ${conv.title}`);
+				if (s.question && s.status === 'done') io.log(`  asked: ${s.question}`);
 				if (conv) io.log(`  ${conv.presetName}, reasoning ${conv.effort}`);
 				const log = subagentLogPath(s);
 				if (log) io.log(`  log: ${log}`);
@@ -169,6 +188,6 @@ export async function agentCommand(
 		}
 
 		default:
-			throw new Error('usage: nolune agent run|watch|steer|stop|list. See `nolune help`.');
+			throw new Error('usage: nolune agent run|watch|steer|stop|list|ask. See `nolune help`.');
 	}
 }

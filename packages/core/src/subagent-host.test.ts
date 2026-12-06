@@ -8,6 +8,7 @@ import { TOOLS } from './run-command.ts';
 import { onLoopEnd } from './runner.ts';
 import { finishSubagent, processSubagents, stopConversation } from './subagent-host.ts';
 import {
+	askPeople,
 	findSubagent,
 	runSubagent,
 	setSubagentStatus,
@@ -158,6 +159,51 @@ describe('the subagent host', () => {
 			.where(eq(profileMember.profileId, quietProfile))
 			.get()!;
 		expect(outboxFor(quietMember.userId, quietProfile).top).toBeNull();
+	});
+
+	it('puts a --report task’s question in the outbox instead of its result, until it’s answered', async () => {
+		const s = startSubagent('Book the Lisbon flight.', true);
+		vi.mocked(streamTurn).mockImplementationOnce(async () => {
+			askPeople(s.conversationId, 'Window or aisle?');
+			return modelReply([{ type: 'text', text: 'I asked which seat they want.' }]);
+		});
+
+		let ended = loopEnd(s.conversationId);
+		processSubagents();
+		await ended;
+
+		const profileId = getConversation(s.conversationId)!.profileId;
+		const member = getDb()
+			.select()
+			.from(profileMember)
+			.where(eq(profileMember.profileId, profileId))
+			.get()!;
+		const asked = outboxFor(member.userId, profileId);
+		expect(asked.top).toMatchObject({
+			kind: 'question',
+			title: 'Window or aisle?',
+			subagentId: s.id
+		});
+		expect(asked.rest).toEqual([]);
+		expect(findSubagent(s.parentId, s.name)).toMatchObject({
+			status: 'done',
+			question: 'Window or aisle?'
+		});
+
+		// The front agent passes the answer on: the question is handled, and the result comes after.
+		runSubagent({ parentId: s.parentId, name: s.name, prompt: 'Window.' });
+		expect(outboxFor(member.userId, profileId).top).toBeNull();
+		expect(findSubagent(s.parentId, s.name)?.question).toBeNull();
+		vi.mocked(streamTurn).mockResolvedValueOnce(
+			modelReply([{ type: 'text', text: 'Booked 12A on TAP at 7:05.' }])
+		);
+		ended = loopEnd(s.conversationId);
+		processSubagents();
+		await ended;
+		expect(outboxFor(member.userId, profileId).top).toMatchObject({
+			kind: 'result',
+			body: 'Booked 12A on TAP at 7:05.'
+		});
 	});
 
 	it('reports a --report task that failed as a failure', async () => {

@@ -24,6 +24,19 @@ import {
 } from './run-command.ts';
 
 /**
+ * The profile's one conversation (main-conversation.ts) is its home, which says one thing at a
+ * time, and hands slow work to tasks so it stays free to talk: their results reach people through
+ * the outbox (notifications.ts), not through this conversation.
+ */
+const MAIN_SECTION = `# The profile's one conversation
+This is the profile's one conversation with you: everyone in it talks to you here, from the profile's home in the web app and on their phones. The home shows one thing at a time under the profile's avatar: the first sentence of your last reply as a line, with the rest in a card under it.
+- Lead every reply with one short sentence that gives the answer or says what happens next. Details, lists, tables and code come after it.
+- Hand slow work to a task instead of doing it here: anything that takes more than a few commands or a minute or two, like research, comparing options, planning a trip, writing a document, booking or sorting files. Start it with \`nolune agent run --report --prompt "<the task>"\`, giving it everything it needs from this conversation (who asked, what they want, what they already said, since it sees none of this), reply in one sentence that you're on it, and end your turn without watching it. People see it working by the avatar, and its result reaches them on the home by itself. Several tasks can run at once, so keep talking while they work.
+- Do quick things yourself, right here: a question you can answer, something to look up, a reminder or a fact to save.
+- A person's message lists the tasks still working, and the ones waiting for an answer to a question they asked, in its <background> block. When someone says something about a working task, pass it on with \`nolune agent steer <id> --prompt "<what they said>"\`. When their message answers a task's question, give it the answer with \`nolune agent run <id> --prompt "<their answer>"\`.
+- To go on from a task that finished (someone asks about its result, or wants the next step), read its result with \`nolune agent watch <id>\` (\`nolune agent list\` lists the tasks), then do the next step here or in a new task.`;
+
+/**
  * Built once per conversation and stored with it. Everything here must be stable for the life of
  * the conversation: no dates, not who sent a message, nothing that varies per request (the
  * members and their notes are the profile's, like the memory notes). Memory is listed by
@@ -41,7 +54,8 @@ export function buildSystemPrompt(
 	profile: Pick<Profile, 'id' | 'slug' | 'disabledSkills'>,
 	folderSection = '',
 	soul = readSoul(profile.slug),
-	tools: readonly Anthropic.Tool[] = TOOLS
+	tools: readonly Anthropic.Tool[] = TOOLS,
+	opts: { main?: boolean } = {}
 ): string {
 	const dir = profileDir(profile.slug);
 	const soulSection = soul.text
@@ -84,7 +98,7 @@ Several family members can share a conversation. Every user message starts with 
 People can attach files to their messages. Each one is saved in \`${dir}/attachments\` and the message says where. You see attached pictures and PDFs; open other files with commands.
 
 Before your first command in a turn, say in one short sentence what you are about to do. When you are done, give a short summary of the result.
-
+${opts.main ? `\n${MAIN_SECTION}\n` : ''}
 # The computer
 - ${process.platform === 'darwin' ? 'macOS' : type()}, user \`${userInfo().username}\`, home folder \`${homedir()}\`.
 - You have full access: anything this user can do, you can do. Before destructive or irreversible actions (deleting or overwriting things that matter, sending messages to other people, spending money), say what you are about to do and ask, unless the person clearly asked for exactly that.

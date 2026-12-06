@@ -7,6 +7,8 @@ import {
 	SubagentError,
 	activeSubagents,
 	findSubagent,
+	isActive,
+	listSubagents,
 	requestSubagentStop,
 	subagentLogPath,
 	type Subagent
@@ -238,6 +240,12 @@ export function describeBackground(
 		lines.push(`${s.name}  subagent, ${state}${task ? `: ${task}` : ''}`);
 		const log = opts.withLogs ? subagentLogPath(s) : null;
 		if (log) lines.push(`  log: ${log}`);
+	}
+	// Tasks that asked people something (`nolune agent ask`) and wait for the answer, which goes
+	// to them with `nolune agent run <id> --prompt "<answer>"`.
+	for (const s of listSubagents(conversationId)) {
+		if (!s.question || isActive(s)) continue;
+		lines.push(`${s.name}  subagent, waiting for an answer: ${firstLine(s.question)}`);
 	}
 	return lines;
 }

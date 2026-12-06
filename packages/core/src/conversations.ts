@@ -235,7 +235,9 @@ export function createConversation(
 		title: input.title ?? '',
 		...modelColumns(input),
 		effort: input.effort ?? 'medium',
-		systemPrompt: buildSystemPrompt(input.profile, folderContext, soul, tools),
+		systemPrompt: buildSystemPrompt(input.profile, folderContext, soul, tools, {
+			main: input.main
+		}),
 		folderId,
 		folderContext,
 		soul: soul.text,
@@ -521,7 +523,7 @@ export function rebuildSystemPrompt(
 ): Conversation {
 	const newTools = currentTools(conv, profile.slug);
 	const tools = newTools ?? toolsFor(conv);
-	const systemPrompt = buildSystemPrompt(profile, folderContext, soul, tools);
+	const systemPrompt = buildSystemPrompt(profile, folderContext, soul, tools, { main: conv.main });
 	const same =
 		!newTools &&
 		systemPrompt === conv.systemPrompt &&

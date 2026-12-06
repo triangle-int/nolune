@@ -20,6 +20,17 @@ describe("a profile's one conversation", () => {
 		expect(findMainConversation(profile.id)?.id).toBe(main.id);
 	});
 
+	it('tells the agent to hand slow work to tasks, and only there', () => {
+		const { user, profile, preset } = family('Eve');
+		const main = mainConversation(profile, user.id);
+		const other = createConversation({ profile, presetId: preset.id, userId: user.id });
+		expect(getConversation(main.id)?.systemPrompt).toContain("# The profile's one conversation");
+		expect(getConversation(main.id)?.systemPrompt).toContain('nolune agent run --report');
+		expect(getConversation(other.id)?.systemPrompt).not.toContain(
+			"# The profile's one conversation"
+		);
+	});
+
 	it('turns the chats from before into history, but not background runs', () => {
 		const { user, profile, preset } = family('Max');
 		const trip = createConversation({ profile, presetId: preset.id, userId: user.id });

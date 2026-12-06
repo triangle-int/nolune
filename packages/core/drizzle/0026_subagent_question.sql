@@ -1,0 +1,1 @@
+ALTER TABLE `subagent` ADD `question` text;

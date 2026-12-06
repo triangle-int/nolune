@@ -116,7 +116,8 @@ export function finishSubagent(conversationId: string, error: string | null): vo
 			? `\n=== ${clock()} · done. Its last message above is its result.\n`
 			: `\n=== ${clock()} · ${status}: ${why}\n`
 	);
-	if (s.report) reportToOutbox(s, status, why);
+	// One that asked people and ended its turn waits for their answer: its question is the news.
+	if (s.report && !(status === 'done' && s.question)) reportToOutbox(s, status, why);
 	refreshBackground(s.parentId);
 	tasksChanged(s.parentId);
 }
