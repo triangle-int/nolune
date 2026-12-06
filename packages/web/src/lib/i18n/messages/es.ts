@@ -175,6 +175,14 @@ export const es: Messages = {
 
 	units: { bytes: 'B', kilobytes: 'KB', megabytes: 'MB' },
 
+	archive: {
+		title: 'Archivo',
+		description:
+			'Carpetas y chats de antes de la conversación única. La búsqueda de la barra lateral también los encuentra.',
+		chats: 'Chats',
+		empty: 'Aún no hay nada archivado.',
+		chatCount: (n: number) => p(n, { one: `${n} chat`, other: `${n} chats` })
+	},
 	settings: {
 		title: 'Ajustes',
 		description: 'Tu nombre y tu foto, y cómo se ve nolune en este dispositivo.',
@@ -194,7 +202,9 @@ export const es: Messages = {
 		sounds: 'Sonidos',
 		soundsHint: 'Sonidos suaves donde nolune se mueve solo, como la bienvenida de un perfil nuevo.',
 		logOut: 'Cerrar sesión',
-		deviceOnly: 'Estos ajustes solo se guardan en este dispositivo.'
+		deviceOnly: 'Estos ajustes solo se guardan en este dispositivo.',
+		archive: 'Archivo',
+		archiveHint: 'Carpetas y chats antiguos'
 	},
 
 	account: {

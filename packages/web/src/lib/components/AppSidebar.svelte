@@ -427,140 +427,145 @@
 			</Sidebar.Menu>
 		</Sidebar.Group>
 
-		<Sidebar.Group class="px-2 group-data-[collapsible=icon]:hidden">
-			<Sidebar.GroupLabel class="text-sm font-medium text-muted-foreground"
-				>{m.sidebar.folders}</Sidebar.GroupLabel
-			>
-			<Sidebar.Menu>
-				<Sidebar.MenuItem>
-					<Sidebar.MenuButton onclick={() => newFolder()}>
-						<FolderPlusIcon />
-						<span>{m.sidebar.newFolder}</span>
-					</Sidebar.MenuButton>
-				</Sidebar.MenuItem>
-				{#each folders as folder (folder.id)}
-					{@const open = expanded.has(folder.id)}
-					<Sidebar.MenuItem data-drop-target={folder.id} data-folder-row={folder.id}>
-						<Sidebar.MenuButton
-							isActive={page.params.folder === folder.id}
-							class={cn(
-								'pl-9',
-								dropInto === folder.id && 'bg-sidebar-accent ring-2 ring-sidebar-ring'
-							)}
-						>
-							{#snippet child({ props })}
-								<a href={folderHref(folder.id)} {...props}>
-									<span>{folder.name}</span>
-								</a>
-							{/snippet}
+		<!--
+			Once the profile has its one conversation, folders and old chats live in the archive
+			(Settings → Archive, /p/<slug>/archive); search still finds them.
+		-->
+		{#if !hasMain}
+			<Sidebar.Group class="px-2 group-data-[collapsible=icon]:hidden">
+				<Sidebar.GroupLabel class="text-sm font-medium text-muted-foreground"
+					>{m.sidebar.folders}</Sidebar.GroupLabel
+				>
+				<Sidebar.Menu>
+					<Sidebar.MenuItem>
+						<Sidebar.MenuButton onclick={() => newFolder()}>
+							<FolderPlusIcon />
+							<span>{m.sidebar.newFolder}</span>
 						</Sidebar.MenuButton>
-						<!-- The folder's icon; pointing at the row turns it into the show/hide chevron. -->
-						<button
-							type="button"
-							onclick={() => toggleFolder(folder.id)}
-							class="absolute top-1.5 left-1.5 flex size-6 items-center justify-center rounded-lg text-sidebar-foreground hover:bg-sidebar-border/60 [&>svg]:size-4"
-							aria-expanded={open}
-							aria-label={open
-								? m.sidebar.hideChats(folder.name)
-								: m.sidebar.showChats(folder.name)}
-						>
-							{#if open}
-								<FolderOpenIcon class="md:group-hover/menu-item:hidden" />
-							{:else}
-								<FolderIcon class="md:group-hover/menu-item:hidden" />
-							{/if}
-							<ChevronRightIcon
-								class={cn(
-									'hidden transition-transform md:group-hover/menu-item:block',
-									open && 'rotate-90'
-								)}
-							/>
-						</button>
-						<DropdownMenu.Root>
-							<DropdownMenu.Trigger>
-								{#snippet child({ props })}
-									<Sidebar.MenuAction
-										showOnHover
-										{...props}
-										class="top-1! size-7 rounded-lg max-md:hidden"
-									>
-										<EllipsisIcon />
-										<span class="sr-only">{m.common.more}</span>
-									</Sidebar.MenuAction>
-								{/snippet}
-							</DropdownMenu.Trigger>
-							<DropdownMenu.Content side="right" align="start" class="w-44">
-								<DropdownMenu.Item onSelect={() => (renamingFolder = folder)}>
-									<PencilIcon />
-									{m.common.rename}
-								</DropdownMenu.Item>
-								<DropdownMenu.Item variant="destructive" onSelect={() => (deletingFolder = folder)}>
-									<Trash2Icon />
-									{m.common.delete}
-								</DropdownMenu.Item>
-							</DropdownMenu.Content>
-						</DropdownMenu.Root>
 					</Sidebar.MenuItem>
-					{#if open}
-						<!--
+					{#each folders as folder (folder.id)}
+						{@const open = expanded.has(folder.id)}
+						<Sidebar.MenuItem data-drop-target={folder.id} data-folder-row={folder.id}>
+							<Sidebar.MenuButton
+								isActive={page.params.folder === folder.id}
+								class={cn(
+									'pl-9',
+									dropInto === folder.id && 'bg-sidebar-accent ring-2 ring-sidebar-ring'
+								)}
+							>
+								{#snippet child({ props })}
+									<a href={folderHref(folder.id)} {...props}>
+										<span>{folder.name}</span>
+									</a>
+								{/snippet}
+							</Sidebar.MenuButton>
+							<!-- The folder's icon; pointing at the row turns it into the show/hide chevron. -->
+							<button
+								type="button"
+								onclick={() => toggleFolder(folder.id)}
+								class="absolute top-1.5 left-1.5 flex size-6 items-center justify-center rounded-lg text-sidebar-foreground hover:bg-sidebar-border/60 [&>svg]:size-4"
+								aria-expanded={open}
+								aria-label={open
+									? m.sidebar.hideChats(folder.name)
+									: m.sidebar.showChats(folder.name)}
+							>
+								{#if open}
+									<FolderOpenIcon class="md:group-hover/menu-item:hidden" />
+								{:else}
+									<FolderIcon class="md:group-hover/menu-item:hidden" />
+								{/if}
+								<ChevronRightIcon
+									class={cn(
+										'hidden transition-transform md:group-hover/menu-item:block',
+										open && 'rotate-90'
+									)}
+								/>
+							</button>
+							<DropdownMenu.Root>
+								<DropdownMenu.Trigger>
+									{#snippet child({ props })}
+										<Sidebar.MenuAction
+											showOnHover
+											{...props}
+											class="top-1! size-7 rounded-lg max-md:hidden"
+										>
+											<EllipsisIcon />
+											<span class="sr-only">{m.common.more}</span>
+										</Sidebar.MenuAction>
+									{/snippet}
+								</DropdownMenu.Trigger>
+								<DropdownMenu.Content side="right" align="start" class="w-44">
+									<DropdownMenu.Item onSelect={() => (renamingFolder = folder)}>
+										<PencilIcon />
+										{m.common.rename}
+									</DropdownMenu.Item>
+									<DropdownMenu.Item
+										variant="destructive"
+										onSelect={() => (deletingFolder = folder)}
+									>
+										<Trash2Icon />
+										{m.common.delete}
+									</DropdownMenu.Item>
+								</DropdownMenu.Content>
+							</DropdownMenu.Root>
+						</Sidebar.MenuItem>
+						{#if open}
+							<!--
 							A sibling of the folder's item, so pointing at a chat doesn't highlight the folder.
 							Chats dropped on the list go into the folder too.
 						-->
-						<li
-							data-drop-target={folder.id}
-							class={cn('rounded-xl', dropInto === folder.id && 'bg-sidebar-accent/60')}
-							transition:slide={{ duration: SETTLE_MS }}
-						>
-							<Sidebar.MenuSub class="mr-0 pr-0">
-								{#each rowsOf(folder.id) as row (row.key)}
-									{#if row.chat}
-										{@render chatItem(row.chat)}
+							<li
+								data-drop-target={folder.id}
+								class={cn('rounded-xl', dropInto === folder.id && 'bg-sidebar-accent/60')}
+								transition:slide={{ duration: SETTLE_MS }}
+							>
+								<Sidebar.MenuSub class="mr-0 pr-0">
+									{#each rowsOf(folder.id) as row (row.key)}
+										{#if row.chat}
+											{@render chatItem(row.chat)}
+										{:else}
+											{@render gap(folder.id)}
+										{/if}
 									{:else}
-										{@render gap(folder.id)}
-									{/if}
-								{:else}
-									<li class="px-3 py-1.5 text-xs text-muted-foreground">
-										{m.sidebar.emptyFolder}
-									</li>
-								{/each}
-							</Sidebar.MenuSub>
-						</li>
-					{/if}
-				{/each}
-			</Sidebar.Menu>
-			{#if moveProblem}
-				<p class="px-3 py-1 text-xs text-destructive">{moveProblem}</p>
-			{/if}
-		</Sidebar.Group>
+										<li class="px-3 py-1.5 text-xs text-muted-foreground">
+											{m.sidebar.emptyFolder}
+										</li>
+									{/each}
+								</Sidebar.MenuSub>
+							</li>
+						{/if}
+					{/each}
+				</Sidebar.Menu>
+				{#if moveProblem}
+					<p class="px-3 py-1 text-xs text-destructive">{moveProblem}</p>
+				{/if}
+			</Sidebar.Group>
 
-		<Sidebar.Group
-			class={cn(
-				'rounded-xl px-2 group-data-[collapsible=icon]:hidden',
-				dropInto === '' && 'bg-sidebar-accent/60 ring-2 ring-sidebar-ring ring-inset'
-			)}
-			data-drop-target=""
-		>
-			<Sidebar.GroupLabel class="text-sm font-medium text-muted-foreground"
-				>{hasMain ? m.sidebar.history : m.sidebar.chats}</Sidebar.GroupLabel
+			<Sidebar.Group
+				class={cn(
+					'rounded-xl px-2 group-data-[collapsible=icon]:hidden',
+					dropInto === '' && 'bg-sidebar-accent/60 ring-2 ring-sidebar-ring ring-inset'
+				)}
+				data-drop-target=""
 			>
-			<Sidebar.Menu>
-				{#each rowsOf('') as row (row.key)}
-					{#if row.chat}
-						{@render chatItem(row.chat)}
+				<Sidebar.GroupLabel class="text-sm font-medium text-muted-foreground"
+					>{m.sidebar.chats}</Sidebar.GroupLabel
+				>
+				<Sidebar.Menu>
+					{#each rowsOf('') as row (row.key)}
+						{#if row.chat}
+							{@render chatItem(row.chat)}
+						{:else}
+							{@render gap('')}
+						{/if}
 					{:else}
-						{@render gap('')}
-					{/if}
-				{:else}
-					<p class="px-3 py-2 text-sm text-muted-foreground">
-						{drag.row?.item.folderId
-							? m.sidebar.dropToTakeOut
-							: hasMain
-								? m.sidebar.noHistory
-								: m.sidebar.noChats}
-					</p>
-				{/each}
-			</Sidebar.Menu>
-		</Sidebar.Group>
+						<p class="px-3 py-2 text-sm text-muted-foreground">
+							{drag.row?.item.folderId ? m.sidebar.dropToTakeOut : m.sidebar.noChats}
+						</p>
+					{/each}
+				</Sidebar.Menu>
+			</Sidebar.Group>
+		{/if}
 	</Sidebar.Content>
 
 	<Sidebar.Footer class="p-2">
