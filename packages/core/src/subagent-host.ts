@@ -17,6 +17,7 @@ import {
 	lastSubagentMessage,
 	setSubagentStatus,
 	settleSubagent,
+	steerSubagent,
 	subagentByConversation,
 	subagentsWithStatus,
 	type Subagent
@@ -137,6 +138,20 @@ export function stopConversation(conversationId: string, byName: string): void {
 	processSubagents();
 	refreshBackground(conversationId);
 	tasksChanged(conversationId);
+}
+
+/**
+ * Someone in the profile tells a working task something from its sheet: it reads it at its next
+ * step, or starts again if it was waiting.
+ */
+export function steerTask(
+	s: Pick<Subagent, 'parentId' | 'name'>,
+	from: string,
+	text: string
+): void {
+	steerSubagent({ parentId: s.parentId, name: s.name, text, from });
+	processSubagents();
+	tasksChanged(s.parentId);
 }
 
 /** After a restart: subagents that were working start again (their commands were cut off). */

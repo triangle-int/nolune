@@ -1507,7 +1507,18 @@ automations, it's a CLI command and a built-in skill (`subagents`), not a tool.
   `GET /api/p/<slug>/main` returns it, made with the default model the first time it's asked for;
   that also turns the profile's visible chats so far into history (`readOnly`), which people read
   but can't write in or retry (403). After that, starting a chat answers 409. Background runs and
-  subagents keep their hidden conversations. Chat summaries carry `main` and `readOnly`.
+  subagents keep their hidden conversations. Chat summaries carry `main` and `readOnly`. Apps from
+  before it that start a chat get the one conversation back, with their message in it.
+- **The web home** (`/p/<slug>`) is the profile's presence: its avatar, its working tasks as chips
+  around it, and one thing it says at a time. That's "Thinking…" while a message waits for its
+  answer; the outbox's top item when it's a question or a failure, or newer than the last reply;
+  else the last reply while it's fresh (12 hours); else a greeting. The line is the item's title or
+  the reply's first sentence (`presence.ts`); anything more (code, tables, math, pictures, more
+  sentences) goes in a card under it, drawn by the chat's Markdown renderer. A chip opens the task's
+  sheet: its steps, its result, a box to tell it something
+  (`POST /api/p/<slug>/tasks/<id>/steer`, which reaches it as a message from that person), Stop,
+  and its own chat. The sidebar's chats become History, and "Whole conversation" opens the one
+  conversation as a normal chat.
 - After a restart, subagents that were working start again (their interrupted commands get the
   usual result). A deleted chat takes its subagents' conversations with it; subagents are hidden
   conversations, so they're also deleted after 30 idle days.

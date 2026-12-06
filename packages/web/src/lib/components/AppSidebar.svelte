@@ -8,6 +8,7 @@
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import SquarePenIcon from '@lucide/svelte/icons/square-pen';
+	import HouseIcon from '@lucide/svelte/icons/house';
 	import SearchIcon from '@lucide/svelte/icons/search';
 	import ClockIcon from '@lucide/svelte/icons/clock';
 	import ImagesIcon from '@lucide/svelte/icons/images';
@@ -54,10 +55,12 @@
 		profiles: { slug: string; name: string; avatar: Avatar }[];
 		folders: FolderItem[];
 		conversations: ChatItem[];
+		/** The profile talks in one conversation: its home, and these chats are history. */
+		hasMain?: boolean;
 		user: { name: string; email: string; isAdmin: boolean; picture: string | null };
 	}
 
-	let { profile, profiles, folders, conversations, user }: Props = $props();
+	let { profile, profiles, folders, conversations, hasMain = false, user }: Props = $props();
 
 	const sidebar = Sidebar.useSidebar();
 	const { m } = getI18n();
@@ -339,13 +342,13 @@
 			<Sidebar.Menu>
 				<Sidebar.MenuItem>
 					<Sidebar.MenuButton
-						tooltipContent={m.common.newChat}
+						tooltipContent={hasMain ? m.sidebar.home : m.common.newChat}
 						isActive={page.route.id === '/p/[slug]'}
 					>
 						{#snippet child({ props })}
 							<a href={newChatHref} {...props}>
-								<SquarePenIcon />
-								<span>{m.common.newChat}</span>
+								{#if hasMain}<HouseIcon />{:else}<SquarePenIcon />{/if}
+								<span>{hasMain ? m.sidebar.home : m.common.newChat}</span>
 							</a>
 						{/snippet}
 					</Sidebar.MenuButton>
@@ -538,7 +541,7 @@
 			data-drop-target=""
 		>
 			<Sidebar.GroupLabel class="text-sm font-medium text-muted-foreground"
-				>{m.sidebar.chats}</Sidebar.GroupLabel
+				>{hasMain ? m.sidebar.history : m.sidebar.chats}</Sidebar.GroupLabel
 			>
 			<Sidebar.Menu>
 				{#each rowsOf('') as row (row.key)}
@@ -549,7 +552,11 @@
 					{/if}
 				{:else}
 					<p class="px-3 py-2 text-sm text-muted-foreground">
-						{drag.row?.item.folderId ? m.sidebar.dropToTakeOut : m.sidebar.noChats}
+						{drag.row?.item.folderId
+							? m.sidebar.dropToTakeOut
+							: hasMain
+								? m.sidebar.noHistory
+								: m.sidebar.noChats}
 					</p>
 				{/each}
 			</Sidebar.Menu>

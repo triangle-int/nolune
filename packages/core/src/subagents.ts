@@ -149,8 +149,11 @@ ${prompt}
 Your last message goes back to it as your result again.`;
 }
 
-function steerMessage(text: string): string {
-	return `[Message from the nolune agent that started you, while you work]
+function steerMessage(text: string, from?: string): string {
+	const who = from
+		? `${from}, someone in this profile, who sees your steps`
+		: 'the nolune agent that started you';
+	return `[Message from ${who}, while you work]
 
 ${text}`;
 }
@@ -309,7 +312,13 @@ export function runSubagent(input: {
  * `nolune agent steer`: adds a message to a working subagent's conversation. It reads it at its
  * next step, or starts again if it was waiting for its background commands.
  */
-export function steerSubagent(input: { parentId: string; name: string; text: string }): Subagent {
+export function steerSubagent(input: {
+	parentId: string;
+	name: string;
+	text: string;
+	/** A person who steers it from its task, by name; none: the agent that started it. */
+	from?: string;
+}): Subagent {
 	const text = input.text.trim();
 	if (!text) throw new SubagentError('the message is empty.');
 	return getDb().transaction(() => {
@@ -324,9 +333,9 @@ export function steerSubagent(input: { parentId: string; name: string; text: str
 		insertQueuedNotice({
 			conversationId: found.conversationId,
 			kind: 'agent_message',
-			title: found.name,
+			title: input.from ?? found.name,
 			text,
-			content: steerMessage(text)
+			content: steerMessage(text, input.from)
 		});
 		// Pending again, so the gateway starts it if it was waiting; a running one reads it anyway.
 		setSubagentStatus(found.id, 'pending');

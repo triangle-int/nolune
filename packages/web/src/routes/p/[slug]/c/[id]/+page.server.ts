@@ -32,6 +32,8 @@ export const load: PageServerLoad = ({ locals, params }) => {
 			/** Providers holding pictures and PDFs of this chat that another can't open. */
 			heldBy: heldFileProviders(conversation.id),
 			hidden: conversation.hidden,
+			/** History from before the profile's one conversation: for reading only. */
+			readOnly: conversation.readOnly,
 			cacheTtl: conversation.cacheTtl,
 			/** How its commands run: its own choice, and what Models & keys says. */
 			commands: { mode: conversation.commandMode, fallback: commandMode() },

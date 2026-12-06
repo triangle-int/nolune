@@ -266,6 +266,9 @@ export const fr: Messages = {
 		folders: 'Dossiers',
 		newFolder: 'Nouveau dossier',
 		chats: 'Discussions',
+		home: 'Accueil',
+		history: 'Historique',
+		noHistory: 'Les chats d’avant la conversation unique apparaissent ici.',
 		working: ', en cours',
 		showChats: (folder: string) => `Afficher les discussions de ${folder}`,
 		hideChats: (folder: string) => `Masquer les discussions de ${folder}`,
@@ -448,6 +451,49 @@ export const fr: Messages = {
 		labelUnrestricted: 'Commandes : sans restriction'
 	},
 
+	presence: {
+		placeholder: 'Écrire à nolune',
+		placeholderRunning: 'Ajoutez quelque chose pendant que nolune travaille…',
+		send: 'Envoyer',
+		sendFailed: 'Envoi impossible. Réessayez.',
+		thinking: 'Réflexion…',
+		conversation: 'Toute la conversation',
+		tasksRunning: (n: number) =>
+			p(n, { one: `${n} tâche en cours`, other: `${n} tâches en cours` }),
+		moreTasks: (n: number) => `+${n} autres`,
+		showMore: 'Voir plus',
+		showLess: 'Voir moins',
+		gotIt: 'Compris',
+		open: 'Ouvrir',
+		reply: 'Répondre',
+		kinds: {
+			question: 'Une question',
+			failure: 'Un problème',
+			result: 'Terminé',
+			update: 'Nouvelle'
+		},
+		task: {
+			statuses: {
+				pending: 'Démarre',
+				running: 'En cours',
+				stopping: 'Arrêt en cours',
+				done: 'Terminée',
+				failed: 'Échouée',
+				stopped: 'Arrêtée'
+			},
+			started: (ago: string) => `démarrée ${ago}`,
+			from: (chat: string) => `depuis ${chat}`,
+			noSteps: 'Pas encore d’étapes.',
+			result: 'Résultat',
+			steer: 'Dire quelque chose à cette tâche',
+			steerPlaceholder: 'Dites quelque chose à cette tâche, comme « énergie verte uniquement »',
+			steered: 'Envoyé. Elle le lira à sa prochaine étape.',
+			stop: 'Arrêter',
+			details: 'Voir le détail'
+		},
+		history: 'Ce chat date d’avant. Lisez-le ici, et parlez à nolune depuis l’accueil.',
+		goHome: 'Accueil'
+	},
 	newChat: {
 		greetings: {
 			morning: [

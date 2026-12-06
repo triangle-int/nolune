@@ -1,9 +1,11 @@
 import { error, json } from '@sveltejs/kit';
 import {
+	AttachmentError,
 	findMainConversation,
 	getDefaultPreset,
 	listConversations,
-	runningConversationIds
+	runningConversationIds,
+	sendMessage
 } from '@nolune/core';
 import { translations } from '$lib/i18n';
 import { requireProfile } from '$lib/server/access';
@@ -33,16 +35,13 @@ export const GET: RequestHandler = ({ params, locals, url }) => {
 };
 
 /**
- * Starts a chat, as the new chat's page does (409 once the profile has its one conversation): with the default model unless `preset` names one,
- * in `folder` if given, with `text` and `uploads` (ids from /api/p/<slug>/uploads) as its first
- * message when there are any.
+ * Starts a chat, as the new chat's page did: with the default model unless `preset` names one, in
+ * `folder` if given, with `text` and `uploads` (ids from /api/p/<slug>/uploads) as its first message
+ * when there are any. Once the profile has its one conversation, it answers with that one instead
+ * (200, not 201), with the message sent there.
  */
 export const POST: RequestHandler = async ({ params, locals, request }) => {
 	const { user, profile } = requireProfile(locals, params.slug);
-	// Once a profile has its one conversation, people talk there; topics become tasks.
-	if (findMainConversation(profile.id)) {
-		error(409, 'This profile talks in one conversation now: GET /api/p/<slug>/main.');
-	}
 	const parsed: unknown = await request.json().catch(() => null);
 	const body =
 		parsed && typeof parsed === 'object' && !Array.isArray(parsed)
@@ -60,6 +59,20 @@ export const POST: RequestHandler = async ({ params, locals, request }) => {
 		[body.preset, body.effort, body.commands].some((v) => v !== undefined && typeof v !== 'string')
 	) {
 		error(400, 'Send JSON: text, uploads, folder, preset, effort and commands, each optional');
+	}
+	// Once a profile has its one conversation, people talk there; topics become tasks. Apps from
+	// before it get that conversation, with their message in it.
+	const main = findMainConversation(profile.id);
+	if (main) {
+		if (text.trim() || uploads.length) {
+			try {
+				await sendMessage(main.id, { id: user.id, name: user.name }, text, uploads as string[]);
+			} catch (err) {
+				if (err instanceof AttachmentError) error(400, err.message);
+				throw err;
+			}
+		}
+		return json(chatSummary(main, new Set(runningConversationIds())));
 	}
 	const started = await startChat(
 		user,
