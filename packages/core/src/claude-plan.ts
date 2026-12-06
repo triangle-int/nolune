@@ -661,6 +661,15 @@ export interface ClaudePlanStatus extends PlanStatus {
 	account: AccountInfo | null;
 }
 
+/**
+ * The plan's name as Claude Code gives it, or null when it gives "Claude API": what it says
+ * for a claude.ai sign-in whose plan it doesn't know by name, like Ultra on a Claude Code
+ * older than the plan.
+ */
+function planName(subscriptionType: string | undefined): string | null {
+	return subscriptionType && subscriptionType !== 'Claude API' ? subscriptionType : null;
+}
+
 /** How Claude Code is signed in, e.g. "signed in as anna@example.com (Claude Max)". */
 export function describeAccount(account: AccountInfo): string {
 	if (!account.email && !account.subscriptionType && account.tokenSource) {
@@ -668,23 +677,25 @@ export function describeAccount(account: AccountInfo): string {
 	}
 	return describePlanAccount({
 		email: account.email ?? null,
-		plan: account.subscriptionType ?? null
+		plan: planName(account.subscriptionType)
 	});
 }
 
 /**
- * What's wrong with how Claude Code is signed in, for chats on the plan. Signed in with a Claude
- * account, it names the plan; with a token from `claude setup-token`, where the token came from.
- * Without either it says "Claude API", which is what it would bill.
+ * What's wrong with how Claude Code is signed in, for chats on the plan. Claude Code only names
+ * a plan (`subscriptionType`) when it's signed in with a claude.ai account: by the name
+ * claude.ai shows ("Claude Max 20x"), else by its kind ("Claude Max"), and "Claude API" for a
+ * kind it doesn't know (Ultra, on versions from before it). All of those are a Claude plan.
+ * With a token from `claude setup-token` it says where the token came from instead.
  */
-function accountProblem(account: AccountInfo): string | null {
+export function accountProblem(account: AccountInfo): string | null {
 	if (account.apiProvider && account.apiProvider !== 'firstParty') {
 		return `Claude Code is set up to use ${account.apiProvider}, not a Claude plan.`;
 	}
 	if (account.apiKeySource && account.apiKeySource !== 'none') {
 		return `Claude Code signs in with an API key (${account.apiKeySource}), which bills a Console account rather than a Claude plan. ${HOW_TO_SIGN_IN}`;
 	}
-	if (/^Claude (Pro|Max|Team|Enterprise)$/.test(account.subscriptionType ?? '')) return null;
+	if (account.subscriptionType) return null;
 	if (account.tokenSource && account.tokenSource !== 'none') return null;
 	return `Claude Code isn't signed in to a Claude plan. ${HOW_TO_SIGN_IN}`;
 }
