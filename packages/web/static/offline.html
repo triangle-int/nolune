@@ -1,0 +1,104 @@
+<!doctype html>
+<!-- What the installed app shows when it can't reach nolune (src/service-worker.ts). -->
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+		<meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff" />
+		<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#212121" />
+		<title>nolune</title>
+		<style>
+			:root {
+				color-scheme: light dark;
+				--bg: #ffffff;
+				--fg: #0d0d0d;
+				--muted: #6b6b6b;
+			}
+			@media (prefers-color-scheme: dark) {
+				:root {
+					--bg: #212121;
+					--fg: #ececec;
+					--muted: #a3a3a3;
+				}
+			}
+			html,
+			body {
+				height: 100%;
+				margin: 0;
+			}
+			body {
+				display: flex;
+				flex-direction: column;
+				align-items: center;
+				justify-content: center;
+				gap: 1rem;
+				padding: 2rem;
+				box-sizing: border-box;
+				background: var(--bg);
+				color: var(--fg);
+				font-family: ui-sans-serif, -apple-system, system-ui, 'Segoe UI', Helvetica, Arial, sans-serif;
+				text-align: center;
+				-webkit-tap-highlight-color: transparent;
+			}
+			svg {
+				width: 4rem;
+				height: 4rem;
+				fill: currentColor;
+			}
+			h1 {
+				margin: 0;
+				font-size: 1.25rem;
+				font-weight: 600;
+			}
+			p {
+				margin: 0;
+				max-width: 22rem;
+				color: var(--muted);
+			}
+			button {
+				margin-top: 0.5rem;
+				padding: 0.6rem 1.2rem;
+				border: 0;
+				border-radius: 999px;
+				background: var(--fg);
+				color: var(--bg);
+				font: inherit;
+				font-weight: 500;
+				cursor: pointer;
+			}
+		</style>
+	</head>
+	<body>
+		<svg viewBox="0 0 1100 1100" aria-hidden="true">
+			<path
+				d="M285 701.7L285 164.2L467.8 164.2L475.3 229.8Q501.1 192.1 538.7 171.7Q576.3 151.3 621.5 151.3Q687.1 151.3 730.1 177.6Q773.1 204 794 257.7Q815 311.5 815 394.2L815 701.7L621.5 701.7L621.5 426.5Q621.5 395.3 614.5 375.4Q607.5 355.5 594.1 344.8Q580.6 334 560.2 333Q519.4 330.8 498.9 351.2Q478.5 371.7 478.5 415.7L478.5 701.7Z"
+			/>
+			<circle cx="363.5" cy="870.2" r="78.5" />
+			<circle cx="550" cy="870.2" r="78.5" fill-opacity=".56" />
+			<circle cx="736.5" cy="870.2" r="78.5" fill-opacity=".3" />
+		</svg>
+		<h1 id="title">Can't reach nolune</h1>
+		<p id="body">Check your connection. nolune will open again once it's back.</p>
+		<button id="retry" type="button">Try again</button>
+		<script>
+			// The page is cached once, so it carries every language nolune speaks (lib/i18n).
+			const text = {
+				en: ["Can't reach nolune", "Check your connection. nolune will open again once it's back.", 'Try again'],
+				de: ['nolune ist nicht erreichbar', 'Prüfe deine Verbindung. nolune öffnet sich wieder, sobald sie zurück ist.', 'Erneut versuchen'],
+				es: ['No se puede conectar con nolune', 'Comprueba la conexión. nolune se abrirá de nuevo cuando vuelva.', 'Reintentar'],
+				fr: ['Impossible de joindre nolune', 'Vérifiez votre connexion. nolune se rouvrira dès qu’elle sera revenue.', 'Réessayer'],
+				ru: ['Не удаётся связаться с nolune', 'Проверьте подключение. nolune откроется снова, как только оно появится.', 'Повторить']
+			};
+			const lang = (navigator.languages || [navigator.language])
+				.map((l) => String(l).slice(0, 2).toLowerCase())
+				.find((l) => l in text);
+			if (lang) {
+				document.documentElement.lang = lang;
+				[title.textContent, body.textContent, retry.textContent] = text[lang];
+			}
+			const reload = () => location.reload();
+			retry.addEventListener('click', reload);
+			window.addEventListener('online', reload);
+		</script>
+	</body>
+</html>

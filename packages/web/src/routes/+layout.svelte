@@ -58,6 +58,16 @@
 	<link rel="icon" href="/favicon.ico" sizes="32x32" />
 	<link rel="icon" href={icon} type="image/svg+xml" />
 	<link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+	<!--
+		So nolune can be installed as an app: from the browser's menu on a computer or Android, or
+		Share > Add to Home Screen on an iPhone, where it then opens full screen without Safari's bars
+		(service-worker.ts keeps it opening when nolune can't be reached).
+	-->
+	<link rel="manifest" href="/manifest.webmanifest" />
+	<meta name="mobile-web-app-capable" content="yes" />
+	<meta name="apple-mobile-web-app-capable" content="yes" />
+	<meta name="apple-mobile-web-app-title" content="nolune" />
+	<meta name="apple-mobile-web-app-status-bar-style" content="default" />
 	<meta
 		name="theme-color"
 		media="(prefers-color-scheme: light)"
