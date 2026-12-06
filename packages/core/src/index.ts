@@ -368,6 +368,17 @@ export {
 } from './subagents.ts';
 export { stopConversation } from './subagent-host.ts';
 export {
+	FINISHED_TASKS_FOR_MS,
+	MAX_TASK_STEPS,
+	getTask,
+	listTasks,
+	onTasksChanged,
+	taskSteps,
+	tasksChanged,
+	type Task,
+	type TaskStatus
+} from './tasks.ts';
+export {
 	BackgroundError,
 	describeBackground,
 	listBackgroundCommands,

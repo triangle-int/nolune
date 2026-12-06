@@ -28,7 +28,7 @@
 		const source = new EventSource('/api/events');
 		source.onmessage = (event) => {
 			const { type } = JSON.parse(event.data) as {
-				type: 'notifications' | 'profiles' | 'nolune-plan' | 'update';
+				type: 'notifications' | 'profiles' | 'tasks' | 'nolune-plan' | 'update';
 			};
 			if (type === 'nolune-plan') void planUsage.refresh();
 			invalidate(`nolune:${type}`);
