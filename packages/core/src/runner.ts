@@ -121,6 +121,7 @@ import {
 	type RunCommandResult
 } from './run-command.ts';
 import { SubagentError, activeSubagents, listSubagents, watchedSubagents } from './subagents.ts';
+import { ReadOnlyChatError } from './main-conversation.ts';
 import { TITLE_LIMIT, suggestTitle, typedTitle } from './titles.ts';
 import { cacheHitRate } from './usage.ts';
 
@@ -517,6 +518,7 @@ async function queueMessage(
 			"This is a subagent's chat: only the agent that started it writes here."
 		);
 	}
+	if (conv.readOnly) throw new ReadOnlyChatError();
 	const uploads = findUploads(conv.profileId, sender.id, uploadIds);
 	let attachments: Parameters<typeof insertQueued>[0]['attachments'];
 	if (uploads.length) {

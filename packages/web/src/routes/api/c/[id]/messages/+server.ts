@@ -1,5 +1,5 @@
 import { error, json } from '@sveltejs/kit';
-import { AttachmentError, SubagentError, sendMessage } from '@nolune/core';
+import { AttachmentError, ReadOnlyChatError, SubagentError, sendMessage } from '@nolune/core';
 import { translations } from '$lib/i18n';
 import { requireConversation } from '$lib/server/access';
 import type { RequestHandler } from './$types';
@@ -23,6 +23,7 @@ export const POST: RequestHandler = async ({ params, locals, request }) => {
 	} catch (err) {
 		if (err instanceof AttachmentError) error(400, err.message);
 		if (err instanceof SubagentError) error(403, err.message);
+		if (err instanceof ReadOnlyChatError) error(403, err.message);
 		throw err;
 	}
 	return json({ ok: true });

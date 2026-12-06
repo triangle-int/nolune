@@ -350,6 +350,16 @@ export const conversation = sqliteTable(
 		 * joins it once someone continues it.
 		 */
 		hidden: integer('hidden', { mode: 'boolean' }).notNull().default(false),
+		/**
+		 * The profile's one conversation, where people talk to nolune (main-conversation.ts). At most
+		 * one per profile.
+		 */
+		main: integer('main', { mode: 'boolean' }).notNull().default(false),
+		/**
+		 * History: a chat from before the profile had its one conversation. People read it but write
+		 * in the main one.
+		 */
+		readOnly: integer('read_only', { mode: 'boolean' }).notNull().default(false),
 		/** The last row nolune has looked over for memory (memory-learning.ts). Null: none yet. */
 		learnedSeq: integer('learned_seq'),
 		createdBy: text('created_by').references(() => user.id, { onDelete: 'set null' }),
@@ -358,7 +368,10 @@ export const conversation = sqliteTable(
 	},
 	(table) => [
 		index('conversation_profileId_idx').on(table.profileId),
-		index('conversation_folderId_idx').on(table.folderId)
+		index('conversation_folderId_idx').on(table.folderId),
+		uniqueIndex('conversation_main_idx')
+			.on(table.profileId)
+			.where(sql`${table.main} = 1`)
 	]
 );
 

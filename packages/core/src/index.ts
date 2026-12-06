@@ -622,3 +622,9 @@ export {
 	type SavedRelease,
 	type Update
 } from './updates.ts';
+export {
+	ReadOnlyChatError,
+	findMainConversation,
+	isReadOnly,
+	mainConversation
+} from './main-conversation.ts';
