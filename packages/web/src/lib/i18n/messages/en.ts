@@ -83,6 +83,14 @@ export const en = {
 
 	units: { bytes: 'B', kilobytes: 'KB', megabytes: 'MB' },
 
+	archive: {
+		title: 'Archive',
+		description:
+			'Folders and chats from before the one conversation. Search in the sidebar finds them too.',
+		chats: 'Chats',
+		empty: 'Nothing archived yet.',
+		chatCount: (n: number) => p(n, { one: `${n} chat`, other: `${n} chats` })
+	},
 	settings: {
 		title: 'Settings',
 		description: 'Your name and picture, and how nolune looks on this device.',
@@ -101,7 +109,9 @@ export const en = {
 		sounds: 'Sounds',
 		soundsHint: 'Soft sounds where nolune moves on its own, like the welcome of a new profile.',
 		logOut: 'Log out',
-		deviceOnly: 'These settings are saved on this device only.'
+		deviceOnly: 'These settings are saved on this device only.',
+		archive: 'Archive',
+		archiveHint: 'Folders and old chats'
 	},
 
 	account: {

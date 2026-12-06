@@ -153,6 +153,14 @@ export const de: Messages = {
 
 	units: { bytes: 'B', kilobytes: 'KB', megabytes: 'MB' },
 
+	archive: {
+		title: 'Archiv',
+		description:
+			'Ordner und Chats aus der Zeit vor der einen Unterhaltung. Die Suche in der Seitenleiste findet sie auch.',
+		chats: 'Chats',
+		empty: 'Noch nichts archiviert.',
+		chatCount: (n: number) => p(n, { one: `${n} Chat`, other: `${n} Chats` })
+	},
 	settings: {
 		title: 'Einstellungen',
 		description: 'Dein Name und Bild, und wie nolune auf diesem Gerät aussieht.',
@@ -174,7 +182,9 @@ export const de: Messages = {
 		soundsHint:
 			'Leise Töne, wo sich nolune von selbst bewegt, etwa bei der Begrüßung eines neuen Profils.',
 		logOut: 'Abmelden',
-		deviceOnly: 'Diese Einstellungen werden nur auf diesem Gerät gespeichert.'
+		deviceOnly: 'Diese Einstellungen werden nur auf diesem Gerät gespeichert.',
+		archive: 'Archiv',
+		archiveHint: 'Ordner und alte Chats'
 	},
 
 	account: {

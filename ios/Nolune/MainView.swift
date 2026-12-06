@@ -159,7 +159,7 @@ struct MainView: View {
 			web(page.path(in: slug), for: destination)
 				.navigationTitle(page.title)
 		case .settings:
-			SettingsView(family: family, signOut: signOut)
+			SettingsView(family: family, show: { selection = $0 }, signOut: signOut)
 		case .web(let path):
 			web(path, for: destination)
 		}

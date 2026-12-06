@@ -223,6 +223,15 @@ export const ru: Messages = {
 
 	units: { bytes: 'Б', kilobytes: 'КБ', megabytes: 'МБ' },
 
+	archive: {
+		title: 'Архив',
+		description:
+			'Папки и чаты из времени до единого разговора. Поиск в боковой панели тоже их находит.',
+		chats: 'Чаты',
+		empty: 'В архиве пока ничего нет.',
+		chatCount: (n: number) =>
+			p(n, { one: `${n} чат`, few: `${n} чата`, many: `${n} чатов`, other: `${n} чата` })
+	},
 	settings: {
 		title: 'Настройки',
 		description: 'Ваше имя и фото, и как nolune выглядит на этом устройстве.',
@@ -243,7 +252,9 @@ export const ru: Messages = {
 		soundsHint:
 			'Тихие звуки там, где nolune двигается сам, например при знакомстве с новым профилем.',
 		logOut: 'Выйти',
-		deviceOnly: 'Эти настройки сохраняются только на этом устройстве.'
+		deviceOnly: 'Эти настройки сохраняются только на этом устройстве.',
+		archive: 'Архив',
+		archiveHint: 'Папки и старые чаты'
 	},
 
 	account: {

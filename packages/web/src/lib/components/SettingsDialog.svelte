@@ -1,7 +1,11 @@
 <script lang="ts">
 	import { setMode, userPrefersMode } from 'mode-watcher';
+	import ArchiveIcon from '@lucide/svelte/icons/archive';
 	import CameraIcon from '@lucide/svelte/icons/camera';
+	import ChevronRightIcon from '@lucide/svelte/icons/chevron-right';
 	import { invalidateAll } from '$app/navigation';
+	import { resolve } from '$app/paths';
+	import { page } from '$app/state';
 	import { Button } from '$lib/components/ui/button';
 	import * as Dialog from '$lib/components/ui/dialog';
 	import { Input } from '$lib/components/ui/input';
@@ -275,6 +279,23 @@
 		<p class="px-6 pb-4 text-xs text-muted-foreground">
 			{m.settings.deviceOnly}
 		</p>
+
+		{#if page.params.slug}
+			<!-- The profile's folders and old chats, out of the sidebar since the one conversation. -->
+			<Separator />
+			<a
+				href={resolve('/p/[slug]/archive', { slug: page.params.slug })}
+				class="flex items-center gap-3 px-6 py-4 text-sm hover:bg-muted"
+				onclick={() => (open = false)}
+			>
+				<ArchiveIcon class="size-4 text-muted-foreground" />
+				<span class="flex-1">
+					<span class="block">{m.settings.archive}</span>
+					<span class="block text-muted-foreground">{m.settings.archiveHint}</span>
+				</span>
+				<ChevronRightIcon class="size-4 text-muted-foreground" />
+			</a>
+		{/if}
 
 		<Separator />
 		<div class="flex justify-end px-6 py-4 text-sm">

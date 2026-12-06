@@ -164,6 +164,14 @@ export const fr: Messages = {
 
 	units: { bytes: 'o', kilobytes: 'Ko', megabytes: 'Mo' },
 
+	archive: {
+		title: 'Archives',
+		description:
+			'Dossiers et discussions d’avant la conversation unique. La recherche de la barre latérale les trouve aussi.',
+		chats: 'Discussions',
+		empty: 'Rien d’archivé pour l’instant.',
+		chatCount: (n: number) => p(n, { one: `${n} discussion`, other: `${n} discussions` })
+	},
 	settings: {
 		title: 'Paramètres',
 		description: 'Votre nom et votre photo, et l’apparence de nolune sur cet appareil.',
@@ -185,7 +193,9 @@ export const fr: Messages = {
 		soundsHint:
 			'Des sons discrets quand nolune bouge tout seul, comme à l’accueil d’un nouveau profil.',
 		logOut: 'Se déconnecter',
-		deviceOnly: 'Ces paramètres ne sont enregistrés que sur cet appareil.'
+		deviceOnly: 'Ces paramètres ne sont enregistrés que sur cet appareil.',
+		archive: 'Archives',
+		archiveHint: 'Dossiers et anciennes discussions'
 	},
 
 	account: {

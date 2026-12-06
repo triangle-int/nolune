@@ -59,6 +59,8 @@ struct Preferences: Codable, Equatable {
 struct SettingsView: View {
 	@Environment(\.palette) private var palette
 	@ObservedObject var family: Family
+	/// Opens a chat or folder from the archive.
+	let show: (Destination) -> Void
 	let signOut: () -> Void
 	@State private var name = ""
 	@State private var preferences = Preferences()
@@ -136,6 +138,20 @@ struct SettingsView: View {
 			}
 		} footer: {
 			Text("These settings are saved on this device only.")
+		}
+		if family.profile != nil {
+			Section {
+				NavigationLink {
+					ArchiveView(family: family, show: show)
+				} label: {
+					Label {
+						Text(String(localized: "settings.archive", defaultValue: "Archive"))
+						Text(String(localized: "settings.archiveHint", defaultValue: "Folders and old chats"))
+					} icon: {
+						Image(systemName: "archivebox")
+					}
+				}
+			}
 		}
 		Section {
 			Button("Log out", role: .destructive, action: signOut)

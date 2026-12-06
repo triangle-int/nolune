@@ -134,6 +134,14 @@ struct SidebarView: View {
 					.tag(Destination.page(page))
 			}
 		}
+		// Once the profile has its one conversation, folders and old chats live in the archive
+		// (Settings → Archive, ArchiveView); search still finds them.
+		if !family.hasHome {
+			sections
+		}
+	}
+
+	@ViewBuilder private var sections: some View {
 		Section("Folders") {
 			ForEach(family.folders) { folder in
 				DisclosureGroup(isExpanded: expandedBinding(folder.id)) {
@@ -156,10 +164,10 @@ struct SidebarView: View {
 				Label("New folder", systemImage: "folder.badge.plus")
 			}
 		}
-		Section(family.hasHome ? LocalizedStringKey("History") : LocalizedStringKey("Chats")) {
+		Section("Chats") {
 			let loose = chats(in: nil)
 			if loose.isEmpty, family.loaded {
-				Text(family.hasHome ? LocalizedStringKey("Chats from before the one conversation show up here.") : LocalizedStringKey("Your chats will show up here."))
+				Text("Your chats will show up here.")
 					.font(.footnote)
 					.foregroundStyle(.secondary)
 			}

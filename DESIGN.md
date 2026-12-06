@@ -1529,7 +1529,11 @@ answer: …`) and passes the answer on with `nolune agent run <id> --prompt "<an
   an answer first. A chip opens the task's sheet: its steps, its result, a box to tell it something
   (`POST /api/p/<slug>/tasks/<id>/steer`, which reaches it as a message from that person), Stop,
   and its own chat. The outbox's top item sits over the composer, with Reply (questions), Open (its
-  task) and a close button that marks it handled. The sidebar's chats become History.
+  task) and a close button that marks it handled.
+- **The archive.** Once a profile has its one conversation, the sidebar shows only the home and the
+  profile's pages: its folders and chats from before move to the archive (`/p/<slug>/archive`, in
+  Settings on the web and in the app, `ArchiveView.swift`), which lists the folders and the chats
+  outside them. Search in the sidebar still finds both.
 - After a restart, subagents that were working start again (their interrupted commands get the
   usual result). A deleted chat takes its subagents' conversations with it; subagents are hidden
   conversations, so they're also deleted after 30 idle days.
@@ -2880,7 +2884,8 @@ rather than chrome of their own, and controls of their own that float over conte
   - **The sidebar** (`SidebarView.swift`) is the web sidebar's: a new chat, the profile's pages,
     its folders with their chats, its other chats a page at a time with a spinner on the ones
     nolune works in, and search through all of them. A chat renames, moves and deletes from a
-    swipe or its menu. The toolbar switches profiles, opens the bell, and has the account menu.
+    swipe or its menu. With a home, folders and chats leave it for Settings → Archive
+    (`ArchiveView.swift`), as on the web; search still lists them. The toolbar switches profiles, opens the bell, and has the account menu.
     The profiles' assistants are drawn as the web draws them: `scripts/ios-avatars.ts` turns the
     glyphs in `packages/core/src/avatars.ts` and their colors into Swift (`Avatars.swift`), and a
     test keeps it current.
