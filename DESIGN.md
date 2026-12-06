@@ -1490,6 +1490,11 @@ automations, it's a CLI command and a built-in skill (`subagents`), not a tool.
 - `nolune agent stop <id>` asks the gateway to stop it; `nolune agent list` shows the chat's subagents.
 - **In the web UI** a subagent's chat opens from the chat's background list and has no composer:
   only the agent that started it writes there, though people can Stop it. Its banner links back.
+- **Tasks** (`tasks.ts`) are the profile's subagents as people see them, whichever chat started
+  them: a title (the task's first line), the steps it took (its commands' summaries) and, once it
+  ends, its result. `GET /api/p/<slug>/tasks` lists the ones working, then those that ended in the
+  last day; `/api/events` says `tasks` whenever one starts, takes a step or ends, and
+  `POST /api/p/<slug>/tasks/<id>/stop` stops one as Stop in its chat does.
 - After a restart, subagents that were working start again (their interrupted commands get the
   usual result). A deleted chat takes its subagents' conversations with it; subagents are hidden
   conversations, so they're also deleted after 30 idle days.

@@ -20,6 +20,7 @@ import {
 	subagentsWithStatus,
 	type Subagent
 } from './subagents.ts';
+import { tasksChanged } from './tasks.ts';
 
 /**
  * Gateway only: runs the subagents `nolune agent run` asks for (subagents.ts). A pending subagent has
@@ -37,6 +38,7 @@ export function processSubagents(): void {
 		// A running loop picks up the new message at its next step.
 		kick(s.conversationId);
 		refreshBackground(s.parentId);
+		tasksChanged(s.parentId);
 	}
 	for (const s of subagentsWithStatus('stopping')) {
 		stopBackgroundCommands(s.conversationId, 'nolune');
@@ -51,6 +53,7 @@ function markStopped(s: Subagent): void {
 	setSubagentStatus(s.id, 'stopped', why);
 	appendSubagentLog(s, `\n=== ${clock()} · stopped. ${why}\n`);
 	refreshBackground(s.parentId);
+	tasksChanged(s.parentId);
 }
 
 /** When a subagent's loop ends, its work is over unless something is still coming its way. */
@@ -84,6 +87,7 @@ export function finishSubagent(conversationId: string, error: string | null): vo
 			: `\n=== ${clock()} · ${status}: ${why}\n`
 	);
 	refreshBackground(s.parentId);
+	tasksChanged(s.parentId);
 }
 
 /**
@@ -102,6 +106,7 @@ export function stopConversation(conversationId: string, byName: string): void {
 	}
 	processSubagents();
 	refreshBackground(conversationId);
+	tasksChanged(conversationId);
 }
 
 /** After a restart: subagents that were working start again (their commands were cut off). */
@@ -168,5 +173,7 @@ function writeLog(s: Subagent): void {
 		if (event.type !== 'message') return;
 		const entry = logEntry(s.name, event.message);
 		if (entry) appendSubagentLog(s, entry);
+		// A new step to show in the task list.
+		if (event.message.kind === 'assistant') tasksChanged(s.parentId);
 	});
 }
