@@ -301,7 +301,14 @@ export const es: Messages = {
 		openChat: 'Abrir chat',
 		continueInChat: 'Seguir en un chat',
 		empty:
-			'Nada todavía. Pídele a nolune un recordatorio o una comprobación diaria, y lo que encuentre aparecerá aquí.'
+			'Nada todavía. Pídele a nolune un recordatorio o una comprobación diaria, y lo que encuentre aparecerá aquí.',
+		pushOn: 'Notificaciones en este dispositivo',
+		pushTurnOn: 'Activar',
+		pushTurnOff: 'Desactivar',
+		pushBlocked: 'Las notificaciones de este sitio están bloqueadas en los ajustes del navegador.',
+		pushNeedsInstall:
+			'Para recibir notificaciones en este iPhone, añade nolune a la pantalla de inicio (Compartir y luego «Añadir a pantalla de inicio») y ábrelo desde allí.',
+		pushFailed: 'No se pudieron activar las notificaciones en este dispositivo.'
 	},
 
 	chat: {

@@ -71,3 +71,52 @@ async function cached(request: Request): Promise<Response> {
 	if (response.status === 200) void cache.put(request, response.clone());
 	return response;
 }
+
+/*
+ * The bell's notifications, when this browser turned them on (lib/web-push.ts): nolune sends each
+ * one through the browser's push service (packages/core/src/web-push.ts), and tapping it opens the
+ * bell with it in full, in a window of nolune's that's already open if there is one.
+ */
+interface PushMessage {
+	title: string;
+	body: string;
+	tag: string;
+	path: string;
+}
+
+sw.addEventListener('push', (event) => {
+	let message: PushMessage;
+	try {
+		message = event.data?.json() as PushMessage;
+	} catch {
+		return;
+	}
+	if (!message?.title) return;
+	event.waitUntil(
+		sw.registration.showNotification(message.title, {
+			body: message.body,
+			tag: message.tag,
+			icon: '/icon-192.png',
+			data: { path: message.path }
+		})
+	);
+});
+
+sw.addEventListener('notificationclick', (event) => {
+	event.notification.close();
+	const path = (event.notification.data as { path?: string } | null)?.path ?? '/';
+	const url = new URL(path, sw.location.origin);
+	if (url.origin !== sw.location.origin) return;
+	event.waitUntil(open(url.href));
+});
+
+async function open(href: string): Promise<void> {
+	const windows = await sw.clients.matchAll({ type: 'window', includeUncontrolled: true });
+	const existing = windows.find((client) => new URL(client.url).origin === sw.location.origin);
+	if (existing) {
+		await existing.focus();
+		await existing.navigate(href).catch(() => sw.clients.openWindow(href));
+		return;
+	}
+	await sw.clients.openWindow(href);
+}

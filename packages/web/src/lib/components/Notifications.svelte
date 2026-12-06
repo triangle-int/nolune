@@ -11,6 +11,7 @@
 	import { getI18n } from '$lib/i18n';
 	import AssistantAvatar from './AssistantAvatar.svelte';
 	import { cn } from '$lib/utils';
+	import { turnOffWebPush, turnOnWebPush, webPushState, type WebPushState } from '$lib/web-push';
 
 	interface Props {
 		items: NotificationItem[];
@@ -28,6 +29,21 @@
 	let expanded = $state<string | null>(null);
 	let busy = $state<string | null>(null);
 	let actionError = $state<string | null>(null);
+
+	/** The bell's notifications in this browser (lib/web-push.ts), looked up as the menu opens. */
+	let push = $state<WebPushState>('unsupported');
+	let pushBusy = $state(false);
+
+	async function togglePush() {
+		pushBusy = true;
+		actionError = null;
+		try {
+			push = push === 'on' ? await turnOffWebPush() : await turnOnWebPush();
+		} catch {
+			actionError = m.notifications.pushFailed;
+		}
+		pushBusy = false;
+	}
 
 	const unseen = $derived(items.filter((n) => n.createdAt > seenAt).length);
 
@@ -51,6 +67,9 @@
 			newAfter = seenAt;
 			expanded = null;
 			actionError = null;
+			webPushState()
+				.then((state) => (push = state))
+				.catch(() => (push = 'unsupported'));
 		}
 		markSeen();
 	}
@@ -208,6 +227,25 @@
 				</li>
 			{/each}
 		</ul>
+		{#if push === 'on' || push === 'off'}
+			<div class="flex items-center justify-between gap-3 border-t px-4 py-2 text-sm">
+				<span class="text-muted-foreground">{m.notifications.pushOn}</span>
+				<button
+					onclick={togglePush}
+					disabled={pushBusy}
+					class={cn(
+						'shrink-0 rounded-full border px-3 py-1 text-xs font-medium disabled:opacity-50',
+						push === 'on' ? 'bg-background hover:bg-muted' : 'bg-foreground text-background'
+					)}
+				>
+					{push === 'on' ? m.notifications.pushTurnOff : m.notifications.pushTurnOn}
+				</button>
+			</div>
+		{:else if push === 'blocked' || push === 'needs-install'}
+			<p class="border-t px-4 py-2 text-xs text-muted-foreground">
+				{push === 'blocked' ? m.notifications.pushBlocked : m.notifications.pushNeedsInstall}
+			</p>
+		{/if}
 		{#if actionError}
 			<p class="border-t px-4 py-2 text-sm text-destructive">{actionError}</p>
 		{/if}

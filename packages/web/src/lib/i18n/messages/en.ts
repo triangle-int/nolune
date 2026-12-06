@@ -208,7 +208,14 @@ export const en = {
 		openChat: 'Open chat',
 		continueInChat: 'Continue in chat',
 		empty:
-			'Nothing yet. Ask nolune for a reminder or a daily check, and what it finds shows up here.'
+			'Nothing yet. Ask nolune for a reminder or a daily check, and what it finds shows up here.',
+		pushOn: 'Notifications on this device',
+		pushTurnOn: 'Turn on',
+		pushTurnOff: 'Turn off',
+		pushBlocked: 'Notifications are blocked for this site in your browser settings.',
+		pushNeedsInstall:
+			'To get notifications on this iPhone, add nolune to your Home Screen (Share, then Add to Home Screen) and open it from there.',
+		pushFailed: "Couldn't turn on notifications on this device."
 	},
 
 	chat: {

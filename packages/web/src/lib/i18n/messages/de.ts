@@ -281,7 +281,14 @@ export const de: Messages = {
 		openChat: 'Chat öffnen',
 		continueInChat: 'Im Chat fortsetzen',
 		empty:
-			'Noch nichts da. Bitte nolune um eine Erinnerung oder eine tägliche Prüfung, dann erscheint hier, was es findet.'
+			'Noch nichts da. Bitte nolune um eine Erinnerung oder eine tägliche Prüfung, dann erscheint hier, was es findet.',
+		pushOn: 'Mitteilungen auf diesem Gerät',
+		pushTurnOn: 'Einschalten',
+		pushTurnOff: 'Ausschalten',
+		pushBlocked: 'Mitteilungen sind für diese Seite in den Browsereinstellungen blockiert.',
+		pushNeedsInstall:
+			'Für Mitteilungen auf diesem iPhone füge nolune zum Home-Bildschirm hinzu (Teilen, dann „Zum Home-Bildschirm“) und öffne es von dort.',
+		pushFailed: 'Mitteilungen konnten auf diesem Gerät nicht eingeschaltet werden.'
 	},
 
 	chat: {

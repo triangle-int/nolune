@@ -598,6 +598,13 @@ export {
 	type NotificationItem
 } from './notifications.ts';
 export { forgetSessionPushDevice, isDeviceToken, registerPushDevice } from './push.ts';
+export {
+	forgetSessionWebPush,
+	isWebPushSubscription,
+	registerWebPush,
+	sessionHasWebPush,
+	webPushPublicKey
+} from './web-push.ts';
 export { followLiveActivity, forgetLiveActivity } from './live-activities.ts';
 export {
 	MAX_PAYLOAD_BYTES,

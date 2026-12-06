@@ -6,6 +6,7 @@ import { getDb } from './db/index.ts';
 import { profile, profileMember, pushDevice } from './db/schema.ts';
 import { mediaAsText } from './media-refs.ts';
 import type { Notification } from './notifications.ts';
+import { sendWebPush } from './web-push.ts';
 
 /*
  * The bell's notifications on the family's iPhones (nolune for iOS, ios/ in the repository). The
@@ -82,22 +83,51 @@ export function pushDevicesForProfile(profileId: string): { token: string; sandb
 }
 
 /**
- * Sends a new notification to the iPhones of its profile's members: its title, the profile's name
+ * Sends a new notification to the iPhones and browsers of its profile's members: its title, the profile's name
  * and its text, and the bell to open when it's tapped. Never throws; a problem is logged.
  */
 export async function pushNotification(n: Notification): Promise<void> {
+	const p = getDb().select().from(profile).where(eq(profile.id, n.profileId)).get();
+	if (!p) return;
+	const path = `/p/${encodeURIComponent(p.slug)}?notification=${encodeURIComponent(n.id)}`;
+	const body = notificationText(n.body);
+	await Promise.all([
+		pushToIphones(n, p, body, path),
+		// And to browsers that turned them on (web-push.ts), shorter: a message holds about 4 KB.
+		sendWebPush(n.profileId, {
+			title: n.title,
+			body: clip(body, MAX_WEB_TEXT),
+			tag: n.id,
+			path
+		})
+	]);
+}
+
+/** The most of a notification's text sent to a browser, which shows a few lines of it. */
+const MAX_WEB_TEXT = 1000;
+
+function clip(text: string, max: number): string {
+	const characters = [...text];
+	return characters.length > max ? characters.slice(0, max).join('').trimEnd() + '…' : text;
+}
+
+async function pushToIphones(
+	n: Notification,
+	p: typeof profile.$inferSelect,
+	body: string,
+	path: string
+): Promise<void> {
 	const devices = pushDevicesForProfile(n.profileId);
 	if (devices.length === 0 || !configExists()) return;
 	const relay = readConfig().relay;
-	const p = getDb().select().from(profile).where(eq(profile.id, n.profileId)).get();
-	if (!relay || !p) return;
+	if (!relay) return;
 	const message: Push = {
 		devices,
 		title: n.title,
 		subtitle: p.name,
-		body: notificationText(n.body),
+		body,
 		thread: p.slug,
-		path: `/p/${encodeURIComponent(p.slug)}?notification=${encodeURIComponent(n.id)}`
+		path
 	};
 	try {
 		const url = new URL(`${GATEWAYS_PATH}/${encodeURIComponent(relay.name)}/${PUSH}`, relay.server);
@@ -130,10 +160,7 @@ export function notificationText(markdown: string): string {
 	const text = blocks(lexer.lexer(mediaAsText(markdown)))
 		.replace(/\n{3,}/g, '\n\n')
 		.trim();
-	const characters = [...text];
-	return characters.length > MAX_TEXT
-		? characters.slice(0, MAX_TEXT).join('').trimEnd() + '…'
-		: text;
+	return clip(text, MAX_TEXT);
 }
 
 function blocks(tokens: Token[]): string {

@@ -80,6 +80,12 @@ export interface Config {
 	 * it's set, its address is the origin.
 	 */
 	relay?: RelayConfig;
+	/**
+	 * The key pair nolune signs its Web Push messages with (VAPID), made the first time someone
+	 * turns notifications on in a browser (web-push.ts). Browsers subscribed with its public key, so
+	 * a new one stops them.
+	 */
+	webPush?: { publicKey: string; privateKey: string };
 }
 
 export interface RelayConfig {
