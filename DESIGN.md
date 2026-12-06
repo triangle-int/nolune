@@ -1523,16 +1523,13 @@ answer: …`) and passes the answer on with `nolune agent run <id> --prompt "<an
   but can't write in or retry (403). After that, starting a chat answers 409. Background runs and
   subagents keep their hidden conversations. Chat summaries carry `main` and `readOnly`. Apps from
   before it that start a chat get the one conversation back, with their message in it.
-- **The web home** (`/p/<slug>`) is the profile's presence: its avatar, its working tasks as chips
-  around it, and one thing it says at a time. That's "Thinking…" while a message waits for its
-  answer; the outbox's top item when it's a question or a failure, or newer than the last reply;
-  else the last reply while it's fresh (12 hours); else a greeting. The line is the item's title or
-  the reply's first sentence (`presence.ts`); anything more (code, tables, math, pictures, more
-  sentences) goes in a card under it, drawn by the chat's Markdown renderer. A chip opens the task's
-  sheet: its steps, its result, a box to tell it something
+- **The web home** (`/p/<slug>`) is the profile's one conversation as a chat: the chat's own `Chat.svelte`, with a header of its
+  own floating over the messages, which scroll under it blurred. The header has the profile's
+  avatar, its name in a pill under it, and its tasks as small chips under the name, tasks waiting on
+  an answer first. A chip opens the task's sheet: its steps, its result, a box to tell it something
   (`POST /api/p/<slug>/tasks/<id>/steer`, which reaches it as a message from that person), Stop,
-  and its own chat. The sidebar's chats become History, and "Whole conversation" opens the one
-  conversation as a normal chat.
+  and its own chat. The outbox's top item sits over the composer, with Reply (questions), Open (its
+  task) and a close button that marks it handled. The sidebar's chats become History.
 - After a restart, subagents that were working start again (their interrupted commands get the
   usual result). A deleted chat takes its subagents' conversations with it; subagents are hidden
   conversations, so they're also deleted after 30 idle days.
@@ -2887,14 +2884,12 @@ rather than chrome of their own, and controls of their own that float over conte
     The profiles' assistants are drawn as the web draws them: `scripts/ios-avatars.ts` turns the
     glyphs in `packages/core/src/avatars.ts` and their colors into Swift (`Avatars.swift`), and a
     test keeps it current.
-  - **The home** (`HomeView.swift`), on a nolune with one (`home`), is the web home's: the
-    profile's avatar with its working tasks as chips around it, and one thing it says at a time
-    (`Presence.swift`, the web's `presence.ts`): a question or result from the outbox with Reply,
-    Got it and Open, its last reply while it's fresh, or a greeting, with anything richer in a card
-    under the line that folds past a few lines. The composer writes to the one conversation, and
-    Whole conversation opens it as a chat. A task opens in a sheet (`TaskSheet.swift`) with its
-    steps, result, a box to steer it, its own chat and Stop. It's where the app opens, the
-    sidebar's first row (Home); chats from before are History, read-only, with a way home.
+  - **The home** (`HomeView.swift`), on a nolune with one (`home`), is the web home's: the one
+    conversation as a chat (`ChatView` in its home mode), the profile's avatar in the bar, its name
+    and task chips floating over the top of the messages on a blur, and the outbox's top item over
+    the composer. A task opens in a sheet (`TaskSheet.swift`) with its steps, result, a box to
+    steer it, its own chat and Stop. It's where the app opens, the sidebar's first row (Home);
+    chats from before are History, read-only, with a way home.
   - **A chat** (`ChatView.swift`) follows `/api/c/<id>/transcript` (`Conversation.swift`, keeping
     it as the page keeps its ChatState: `Transcript.swift`). Replies are Markdown, read in blocks
     as `marked` reads them (`Markdown.swift`: paragraphs, headings, lists and tasks, quotes, rules,

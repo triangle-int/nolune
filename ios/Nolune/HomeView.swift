@@ -1,114 +1,35 @@
 import SwiftUI
 
 /**
- * The profile's presence home, as the web's (`/p/<slug>`): its avatar, the tasks it's working on as
- * chips around it, and one thing it says at a time (Presence.swift): a question or a result from
- * the outbox, its last reply, or a greeting, with anything richer in a card under the line. Typing
- * talks to the profile's one conversation; "Whole conversation" opens all of it as a chat.
+ * The profile's home, as the web's (`/p/<slug>`): its one conversation as a chat (ChatView), with
+ * its avatar in the bar and its name under it, the tasks it works on as chips under the name, and
+ * the outbox's top item over the composer. The messages scroll under the name, blurred.
  */
 struct HomeView: View {
 	@Environment(\.palette) private var palette
 	@ObservedObject var family: Family
 	let main: ChatSummary
-	/// Opens another screen: the whole conversation, or a task's own chat.
+	/// Opens another screen: a task's own chat.
 	let show: (Destination) -> Void
 	/// A link to a page of the family's nolune: true when the app opened it.
 	let open: (URL) -> Bool
-	@StateObject private var chat: Conversation
-	@StateObject private var attachments: Attachments
-	@State private var text = ""
-	@State private var sending = false
-	@State private var expanded = false
 	@State private var openTask: AgentTask?
-	@State private var greeting = ""
-	@State private var breathing = false
 
-	/// Chips sit around the avatar; more than this many fold into "+N more".
+	/// Chips under the name; more than this many fold into "+N more".
 	private static let chips = 3
-	/// A card taller than this folds, with Show more.
-	private static let cardMax: CGFloat = 288
 
-	init(family: Family, main: ChatSummary, show: @escaping (Destination) -> Void, open: @escaping (URL) -> Bool) {
-		_family = ObservedObject(wrappedValue: family)
-		self.main = main
-		self.show = show
-		self.open = open
-		_chat = StateObject(wrappedValue: Conversation(id: main.id, slug: family.slug ?? "", client: family.client))
-		_attachments = StateObject(wrappedValue: Attachments(client: family.client, slug: family.slug ?? ""))
-	}
-
-	private var running: [AgentTask] { family.tasks.filter(\.active) }
-	/// Around the avatar: tasks waiting on someone's answer first, then the working ones.
-	private var chips: [AgentTask] { family.tasks.filter(\.waiting) + running }
-
-	private var said: Presence.Said {
-		let state = chat.state
-		return Presence.said(
-			entries: state.entries,
-			waiting: sending || state.running || !state.queued.isEmpty,
-			failed: state.error != nil,
-			top: family.outbox.top
-		)
-	}
+	/// Tasks waiting on someone's answer first, then the working ones.
+	private var chips: [AgentTask] { family.tasks.filter(\.waiting) + family.tasks.filter(\.active) }
 
 	var body: some View {
-		let said = self.said
-		ScrollView {
-			VStack(spacing: 28) {
-				if !running.isEmpty {
-					Text("\(running.count) tasks running")
-						.font(.subheadline)
-						.foregroundStyle(palette.mutedForeground)
-				}
-				orb(said)
-				speech(said)
-					.id(said.line(greeting: greeting))
-					.transition(.opacity)
-			}
-			.padding(.horizontal, 20)
-			.padding(.vertical, 32)
-			.frame(maxWidth: 680)
-			.frame(maxWidth: .infinity)
-		}
-		.animation(.easeInOut(duration: 0.2), value: said)
-		.background(palette.background)
-		.scrollDismissesKeyboard(.interactively)
-		.safeAreaInset(edge: .bottom, spacing: 0) {
-			VStack(spacing: 6) {
-				ComposerBar(
-					text: $text,
-					attachments: attachments,
-					placeholder: chat.state.running
-						? String(localized: "Add something while nolune works…")
-						: String(localized: "Type to nolune"),
-					running: chat.state.running,
-					sending: sending,
-					send: send,
-					stop: { Task { await chat.stopWork() } },
-					focused: {}
-				) {
-					EmptyView()
-				}
-				if let problem = chat.problem {
-					Text(verbatim: problem)
-						.font(.footnote)
-						.foregroundStyle(palette.destructive)
-				}
-			}
-			.padding(.horizontal, 12)
-			.padding(.vertical, 6)
-			.frame(maxWidth: 780)
-			.frame(maxWidth: .infinity)
-			.background(palette.background)
-		}
-		.environment(\.noluneClient, family.client)
-		.environment(\.openURL, OpenURLAction { url in open(url) ? .handled : .systemAction })
-		.navigationTitle(family.profile?.name ?? "")
-		.toolbar {
-			ToolbarItem(placement: .primaryAction) {
-				Button("Whole conversation") { show(.chat(main.id)) }
-			}
-		}
+		ChatView(
+			id: main.id,
+			family: family,
+			open: open,
+			deleted: {},
+			home: ChatView.Home(avatar: AnyView(avatar), top: AnyView(top), dock: AnyView(dock))
+		)
+		.id(main.id)
 		.sheet(item: $openTask) { task in
 			TaskSheet(family: family, task: task) { conversation in
 				openTask = nil
@@ -117,232 +38,193 @@ struct HomeView: View {
 			.environment(\.palette, palette)
 			.tint(palette.primary)
 		}
-		.onChange(of: said.line(greeting: greeting)) { _ in expanded = false }
 		.onChange(of: family.tasks) { tasks in
 			// The open sheet follows its task as it takes steps.
 			if let open = openTask { openTask = tasks.first { $0.id == open.id } ?? open }
 		}
-		.onAppear {
-			chat.start()
-			breathing = true
-		}
-		.onDisappear { chat.stop() }
-		.task {
-			if greeting.isEmpty {
-				let name = family.me?.name.split(separator: " ").first.map(String.init) ?? ""
-				greeting = NewChatView.greeting(name: name)
+		.task { await family.reloadHome() }
+	}
+
+	// MARK: The top
+
+	private var avatar: some View {
+		AvatarView(avatar: family.profile?.avatar ?? "probe")
+			.frame(width: 40, height: 40)
+			.accessibilityHidden(true)
+	}
+
+	private var top: some View {
+		VStack(spacing: 8) {
+			Text(verbatim: family.profile?.name ?? "")
+				.font(.system(size: 15, weight: .semibold))
+				.lineLimit(1)
+				.padding(.horizontal, 14)
+				.padding(.vertical, 5)
+				.background(.regularMaterial, in: Capsule())
+				.overlay(Capsule().strokeBorder(palette.border))
+				.accessibilityAddTraits(.isHeader)
+			if !chips.isEmpty {
+				HStack(spacing: 6) {
+					ForEach(chips.prefix(Self.chips)) { task in
+						chip(task)
+					}
+					if chips.count > Self.chips {
+						Button {
+							openTask = chips[Self.chips]
+						} label: {
+							Text("+\(chips.count - Self.chips) more")
+								.foregroundStyle(palette.mutedForeground)
+								.chipStyle(palette)
+						}
+						.buttonStyle(.plain)
+					}
+				}
+				.padding(.horizontal, 16)
 			}
-			await family.reloadHome()
+		}
+		.padding(.top, 2)
+		.padding(.bottom, 10)
+		.frame(maxWidth: .infinity)
+		.background(alignment: .top) {
+			// Blurs the messages scrolling under the name, fading out at its bottom edge.
+			Rectangle()
+				.fill(.ultraThinMaterial)
+				.mask(LinearGradient(colors: [.black, .black, .clear], startPoint: .top, endPoint: .bottom))
+				.ignoresSafeArea(edges: .top)
 		}
 	}
 
-	// MARK: The avatar
-
-	private func orb(_ said: Presence.Said) -> some View {
-		let thinking = said == .thinking
-		return ZStack {
-			Circle()
-				.strokeBorder(
-					palette.primary.opacity(0.2),
-					style: StrokeStyle(lineWidth: 1, dash: running.isEmpty ? [] : [4, 4])
-				)
-			Circle()
-				.strokeBorder(palette.primary.opacity(0.3), lineWidth: 1)
-				.padding(28)
-			AvatarView(avatar: family.profile?.avatar ?? "probe")
-				.frame(width: 120, height: 120)
-				.scaleEffect(thinking && breathing ? 1.04 : 1)
-				.animation(
-					thinking ? .easeInOut(duration: 1.2).repeatForever(autoreverses: true) : .default,
-					value: thinking && breathing
-				)
+	private func chip(_ task: AgentTask) -> some View {
+		Button {
+			openTask = task
+		} label: {
+			HStack(spacing: 6) {
+				if task.waiting {
+					Text(verbatim: "?")
+						.font(.system(size: 10, weight: .bold))
+						.foregroundStyle(.white)
+						.frame(width: 14, height: 14)
+						.background(Circle().fill(Color.orange))
+						.accessibilityLabel(Text("task.waiting", comment: "A task that waits for someone's answer"))
+				} else {
+					ProgressView()
+						.controlSize(.mini)
+				}
+				Text(verbatim: task.title)
+					.lineLimit(1)
+			}
+			.chipStyle(palette, waiting: task.waiting)
+			.frame(maxWidth: 170)
 		}
-		.frame(width: 200, height: 200)
-		.overlay(alignment: .topTrailing) { chip(0).offset(x: 40, y: 4) }
-		.overlay(alignment: .bottomLeading) { chip(1).offset(x: -64, y: -32) }
-		.overlay(alignment: .bottomTrailing) { chip(2).offset(x: 48, y: -8) }
-		.overlay(alignment: .topLeading) {
-			if chips.count > Self.chips {
-				Button {
-					openTask = chips[Self.chips]
-				} label: {
-					Text("+\(chips.count - Self.chips) more")
+		.buttonStyle(.plain)
+	}
+
+	// MARK: The outbox
+
+	@ViewBuilder private var dock: some View {
+		if let item = family.outbox.top {
+			OutboxCard(
+				item: item,
+				task: item.subagentId.flatMap { id in family.tasks.first { $0.id == id } },
+				handled: { Task { await family.handled(item) } },
+				openTask: { openTask = $0 }
+			)
+			.padding(.horizontal, 12)
+			.padding(.top, 6)
+			.frame(maxWidth: 780)
+			.frame(maxWidth: .infinity)
+		}
+	}
+}
+
+/// The outbox's top item over the composer, until someone deals with it.
+private struct OutboxCard: View {
+	@Environment(\.palette) private var palette
+	let item: Outbox.Item
+	let task: AgentTask?
+	let handled: () -> Void
+	let openTask: (AgentTask) -> Void
+	@State private var expanded = false
+
+	var body: some View {
+		VStack(alignment: .leading, spacing: 8) {
+			HStack(alignment: .top, spacing: 10) {
+				Circle()
+					.fill(dot)
+					.frame(width: 8, height: 8)
+					.padding(.top, 6)
+				VStack(alignment: .leading, spacing: 2) {
+					Text(kind)
+						.font(.caption)
 						.foregroundStyle(palette.mutedForeground)
-						.chipStyle(palette)
+					Text(verbatim: item.title)
+						.font(.system(size: 15, weight: .medium))
+						.fixedSize(horizontal: false, vertical: true)
+					if !item.body.isEmpty {
+						if expanded {
+							ScrollView {
+								MarkdownView(text: item.body)
+									.font(.system(size: 15))
+									.frame(maxWidth: .infinity, alignment: .leading)
+									.textSelection(.enabled)
+							}
+							.frame(maxHeight: 240)
+						}
+						Button(expanded ? String(localized: "Show less") : String(localized: "Show more")) {
+							withAnimation(.easeInOut(duration: 0.2)) { expanded.toggle() }
+						}
+						.font(.subheadline)
+						.foregroundStyle(palette.mutedForeground)
+					}
+				}
+				Spacer(minLength: 0)
+				Button(action: handled) {
+					Image(systemName: "xmark")
+						.font(.footnote.weight(.semibold))
+						.foregroundStyle(palette.mutedForeground)
+						.frame(width: 28, height: 28)
 				}
 				.buttonStyle(.plain)
-				.offset(x: -32, y: -8)
+				.accessibilityLabel(Text("Got it"))
 			}
-		}
-		.padding(.vertical, 8)
-	}
-
-	@ViewBuilder private func chip(_ index: Int) -> some View {
-		if index < min(chips.count, Self.chips) {
-			let task = chips[index]
-			Button {
-				openTask = task
-			} label: {
-				HStack(spacing: 6) {
-					if task.waiting {
-						Text(verbatim: "?")
-							.font(.system(size: 10, weight: .bold))
-							.foregroundStyle(.white)
-							.frame(width: 14, height: 14)
-							.background(Circle().fill(Color.orange))
-							.accessibilityLabel(Text("task.waiting", comment: "A task that waits for someone's answer"))
-					} else {
-						ProgressView()
-							.controlSize(.mini)
+			if item.kind == .question || task != nil {
+				HStack(spacing: 8) {
+					Spacer()
+					if let task {
+						Button("Open") { openTask(task) }
+							.buttonStyle(RoundButtonStyle(prominent: false))
 					}
-					Text(verbatim: task.title)
-						.lineLimit(1)
+					if item.kind == .question {
+						Button("Reply", action: handled)
+							.buttonStyle(RoundButtonStyle(prominent: true))
+					}
 				}
-				.chipStyle(palette, waiting: task.waiting)
-				.frame(maxWidth: 190)
 			}
-			.buttonStyle(.plain)
-			.transition(.opacity)
+		}
+		.padding(.horizontal, 14)
+		.padding(.vertical, 12)
+		.background(palette.background, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+		.overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(palette.border))
+		.shadow(color: .black.opacity(0.06), radius: 3, y: 1)
+		.onChange(of: item.id) { _ in expanded = false }
+	}
+
+	private var dot: Color {
+		switch item.kind {
+		case .question: return .orange
+		case .failure: return palette.destructive
+		case .result: return .green
+		case .update: return palette.primary
 		}
 	}
 
-	// MARK: What it says
-
-	@ViewBuilder private func speech(_ said: Presence.Said) -> some View {
-		VStack(spacing: 16) {
-			if case .outbox(let item) = said {
-				Text(kind(item.kind))
-					.font(.subheadline)
-					.foregroundStyle(palette.mutedForeground)
-			}
-			Text(verbatim: said.line(greeting: greeting))
-				.font(.system(size: 24, weight: .medium))
-				.multilineTextAlignment(.center)
-				.foregroundStyle(said == .thinking ? palette.mutedForeground : palette.foreground)
-				.opacity(said == .thinking && breathing ? 0.6 : 1)
-				.animation(
-					said == .thinking ? .easeInOut(duration: 1).repeatForever(autoreverses: true) : .default,
-					value: said == .thinking && breathing
-				)
-				.accessibilityAddTraits(.updatesFrequently)
-			if said.hasCard {
-				card(said)
-			}
-			if case .outbox(let item) = said {
-				actions(item)
-			}
-		}
-		.frame(maxWidth: .infinity)
-	}
-
-	private func card(_ said: Presence.Said) -> some View {
-		// A reply's pictures and files, from the copies nolune kept of them.
-		let media: [String: ChatMedia]
-		if case .reply(_, let found) = said { media = found } else { media = [:] }
-		let (client, chat) = (family.client, main.id)
-		let links = MarkdownLinks { target in
-			guard let found = media[target], found.isCopied, let id = found.id else { return nil }
-			return MarkdownLinks.Media(url: client.media(chat, id), name: found.name, viewable: found.viewable == true)
-		}
-		return FoldingCard(max: Self.cardMax, expanded: $expanded) {
-			MarkdownView(text: said.body, links: links)
-				.font(.system(size: 15))
-				.frame(maxWidth: .infinity, alignment: .leading)
-				.textSelection(.enabled)
-		}
-	}
-
-	@ViewBuilder private func actions(_ item: Outbox.Item) -> some View {
-		HStack(spacing: 8) {
-			if item.kind == .question {
-				Button("Reply") {
-					Task { await family.handled(item) }
-				}
-				.buttonStyle(RoundButtonStyle(prominent: true))
-			} else {
-				Button("Got it") {
-					Task { await family.handled(item) }
-				}
-				.buttonStyle(RoundButtonStyle(prominent: true))
-			}
-			if let id = item.subagentId, let task = family.tasks.first(where: { $0.id == id }) {
-				Button("Open") { openTask = task }
-					.buttonStyle(RoundButtonStyle(prominent: false))
-			}
-		}
-	}
-
-	private func kind(_ kind: Outbox.Item.Kind) -> String {
-		switch kind {
+	private var kind: String {
+		switch item.kind {
 		case .question: return String(localized: "outbox.question", defaultValue: "A question")
 		case .failure: return String(localized: "outbox.failure", defaultValue: "Something went wrong")
 		case .result: return String(localized: "outbox.result", defaultValue: "Done")
 		case .update: return String(localized: "outbox.update", defaultValue: "News")
 		}
-	}
-
-	private func send() {
-		let message = text.trimmingCharacters(in: .whitespacesAndNewlines)
-		guard !message.isEmpty || !attachments.ready.isEmpty, !sending else { return }
-		sending = true
-		Task {
-			if await chat.send(message, uploads: attachments.ready) {
-				text = ""
-				attachments.sent()
-				family.startLiveActivity(main.id, title: family.profile?.name ?? "")
-			}
-			sending = false
-		}
-	}
-}
-
-/// A card that folds past `max` points, with Show more and Show less under it.
-private struct FoldingCard<Content: View>: View {
-	@Environment(\.palette) private var palette
-	let max: CGFloat
-	@Binding var expanded: Bool
-	@ViewBuilder let content: Content
-	@State private var height: CGFloat = 0
-
-	private var folds: Bool { height > max }
-
-	var body: some View {
-		VStack(spacing: 8) {
-			content
-				.padding(.horizontal, 20)
-				.padding(.vertical, 16)
-				.background(GeometryReader { proxy in
-					Color.clear.preference(key: HeightKey.self, value: proxy.size.height)
-				})
-				.onPreferenceChange(HeightKey.self) { height = $0 }
-				.frame(maxHeight: folds && !expanded ? max : nil, alignment: .top)
-				.clipped()
-				.overlay(alignment: .bottom) {
-					if folds, !expanded {
-						LinearGradient(colors: [palette.card.opacity(0), palette.card], startPoint: .top, endPoint: .bottom)
-							.frame(height: 64)
-							.allowsHitTesting(false)
-					}
-				}
-				.background(palette.card)
-				.clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
-				.overlay(RoundedRectangle(cornerRadius: 24, style: .continuous).strokeBorder(palette.border))
-			if folds {
-				Button(expanded ? String(localized: "Show less") : String(localized: "Show more")) {
-					withAnimation(.easeInOut(duration: 0.25)) { expanded.toggle() }
-				}
-				.font(.subheadline)
-				.foregroundStyle(palette.foreground)
-			}
-		}
-	}
-}
-
-/// The card's content height, to fold it.
-private struct HeightKey: PreferenceKey {
-	static let defaultValue: CGFloat = 0
-	static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
-		value = nextValue()
 	}
 }
 

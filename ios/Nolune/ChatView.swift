@@ -16,6 +16,15 @@ struct ChatView: View {
 	let deleted: () -> Void
 	/// Opens the profile's home, from a chat that's history now.
 	var goHome: () -> Void = {}
+	/// The profile's home, for its one conversation (HomeView): the avatar in the bar, the name and
+	/// tasks floating over the top of the messages, and the outbox over the composer.
+	var home: Home?
+
+	struct Home {
+		let avatar: AnyView
+		let top: AnyView
+		let dock: AnyView
+	}
 	@State private var preferences = Preferences()
 	@State private var following = true
 	@State private var away = false
@@ -30,7 +39,8 @@ struct ChatView: View {
 
 	private static let bottom = "bottom"
 
-	init(id: String, family: Family, open: @escaping (URL) -> Bool, deleted: @escaping () -> Void, goHome: @escaping () -> Void = {}) {
+	init(id: String, family: Family, open: @escaping (URL) -> Bool, deleted: @escaping () -> Void, goHome: @escaping () -> Void = {}, home: Home? = nil) {
+		self.home = home
 		_family = ObservedObject(wrappedValue: family)
 		_chat = StateObject(wrappedValue: Conversation(id: id, slug: family.slug ?? "", client: family.client))
 		self.open = open
@@ -134,19 +144,36 @@ struct ChatView: View {
 				if readOnly {
 					HistoryNote(goHome: goHome)
 				} else {
-					ChatComposer(chat: chat, family: family) {
-						following = true
-						proxy.scrollTo(Self.bottom, anchor: .bottom)
+					VStack(spacing: 0) {
+						if let home {
+							home.dock
+						}
+						ChatComposer(chat: chat, family: family) {
+							following = true
+							proxy.scrollTo(Self.bottom, anchor: .bottom)
+						}
 					}
+				}
+			}
+			// The home's name and tasks: the messages scroll under them, blurred.
+			.safeAreaInset(edge: .top, spacing: 0) {
+				if let home {
+					home.top
 				}
 			}
 		}
 		.environment(\.noluneClient, family.client)
 		.environment(\.openURL, OpenURLAction { url in route(url) })
-		.navigationTitle(title)
+		.navigationTitle(home == nil ? title : "")
 		.toolbar {
-			ToolbarItem(placement: .primaryAction) { menu }
+			if let home {
+				ToolbarItem(placement: .principal) { home.avatar }
+			}
+			if home == nil {
+				ToolbarItem(placement: .primaryAction) { menu }
+			}
 		}
+		.modifier(HomeBar(home: home != nil))
 		.sheet(item: $preview) { item in
 			MediaPreview(item: item)
 		}
@@ -183,13 +210,15 @@ struct ChatView: View {
 
 	private var menu: some View {
 		Menu {
-			Button {
-				newTitle = chat.state.title
-				renaming = true
-			} label: {
-				Label("Rename", systemImage: "pencil")
+			if home == nil {
+				Button {
+					newTitle = chat.state.title
+					renaming = true
+				} label: {
+					Label("Rename", systemImage: "pencil")
+				}
 			}
-			if let summary = family.chat(chat.id) {
+			if home == nil, let summary = family.chat(chat.id) {
 				Menu {
 					if summary.folderId != nil {
 						Button("No folder") { Task { await family.move(summary, to: nil) } }
@@ -206,11 +235,13 @@ struct ChatView: View {
 					Text("Context \(Tokens.format(usage.prompt + usage.output)) / \(Tokens.format(window))")
 				}
 			}
-			Divider()
-			Button(role: .destructive) {
-				deleting = true
-			} label: {
-				Label("Delete", systemImage: "trash")
+			if home == nil {
+				Divider()
+				Button(role: .destructive) {
+					deleting = true
+				} label: {
+					Label("Delete", systemImage: "trash")
+				}
 			}
 		} label: {
 			Image(systemName: "ellipsis.circle")
@@ -228,6 +259,21 @@ struct ChatView: View {
 			return .handled
 		}
 		return open(url) ? .handled : .systemAction
+	}
+}
+
+/// On the home, the bar is see-through: the name under it floats over the messages instead.
+private struct HomeBar: ViewModifier {
+	let home: Bool
+
+	func body(content: Content) -> some View {
+		if home {
+			content
+				.navigationBarTitleDisplayMode(.inline)
+				.toolbarBackground(.hidden, for: .navigationBar)
+		} else {
+			content
+		}
 	}
 }
 

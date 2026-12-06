@@ -103,7 +103,7 @@ jobs:
           screen sign-in -origin http://localhost:5780
           screen sidebar -origin http://localhost:5781
           screen chat -origin http://localhost:5781 -open /p/smiths/c/trip
-          # The profile's home: its tasks around the avatar, and a result from the outbox.
+          # The profile's home: its one conversation, the avatar and name on top with its tasks, and the outbox over the composer.
           screen home -origin http://localhost:5781 -open /p/smiths
           # A chat from before the one conversation, to read.
           screen history -origin http://localhost:5781 -open /p/smiths/c/rain
