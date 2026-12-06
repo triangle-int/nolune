@@ -736,6 +736,33 @@ export const pushDevice = sqliteTable(
 );
 
 /**
+ * Browsers that get their person's notifications through Web Push: the web app installed on a
+ * phone or a computer (packages/web/src/service-worker.ts). Like an iPhone, each belongs to the
+ * session it was turned on in, so signing out there stops them.
+ */
+export const webPushSubscription = sqliteTable(
+	'web_push_subscription',
+	{
+		/** Where the browser's push service takes messages for it. */
+		endpoint: text('endpoint').primaryKey(),
+		/** The browser's public key and secret for the messages' encryption, in base64url. */
+		p256dh: text('p256dh').notNull(),
+		auth: text('auth').notNull(),
+		userId: text('user_id')
+			.notNull()
+			.references(() => user.id, { onDelete: 'cascade' }),
+		sessionId: text('session_id')
+			.notNull()
+			.references(() => session.id, { onDelete: 'cascade' }),
+		createdAt: integer('created_at', { mode: 'timestamp_ms' }).default(now).notNull()
+	},
+	(table) => [
+		index('web_push_subscription_userId_idx').on(table.userId),
+		index('web_push_subscription_sessionId_idx').on(table.sessionId)
+	]
+);
+
+/**
  * Files attached in the composer that aren't sent yet. The bytes are already in the media store;
  * sending the message turns them into attachments. Rows older than a day are dropped.
  */

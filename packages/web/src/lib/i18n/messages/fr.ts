@@ -293,7 +293,14 @@ export const fr: Messages = {
 		openChat: 'Ouvrir la discussion',
 		continueInChat: 'Continuer dans une discussion',
 		empty:
-			'Rien pour l’instant. Demandez à nolune un rappel ou une vérification quotidienne, et ce qu’il trouve apparaîtra ici.'
+			'Rien pour l’instant. Demandez à nolune un rappel ou une vérification quotidienne, et ce qu’il trouve apparaîtra ici.',
+		pushOn: 'Notifications sur cet appareil',
+		pushTurnOn: 'Activer',
+		pushTurnOff: 'Désactiver',
+		pushBlocked: 'Les notifications de ce site sont bloquées dans les réglages du navigateur.',
+		pushNeedsInstall:
+			'Pour recevoir les notifications sur cet iPhone, ajoutez nolune à l’écran d’accueil (Partager, puis « Sur l’écran d’accueil ») et ouvrez-le depuis là.',
+		pushFailed: 'Impossible d’activer les notifications sur cet appareil.'
 	},
 
 	chat: {
