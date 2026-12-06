@@ -247,16 +247,16 @@ struct HomeView: View {
 				Button("Reply") {
 					Task { await family.handled(item) }
 				}
-				.buttonStyle(PillButtonStyle(prominent: true))
+				.buttonStyle(RoundButtonStyle(prominent: true))
 			} else {
 				Button("Got it") {
 					Task { await family.handled(item) }
 				}
-				.buttonStyle(PillButtonStyle(prominent: true))
+				.buttonStyle(RoundButtonStyle(prominent: true))
 			}
 			if let id = item.subagentId, let task = family.tasks.first(where: { $0.id == id }) {
 				Button("Open") { openTask = task }
-					.buttonStyle(PillButtonStyle(prominent: false))
+					.buttonStyle(RoundButtonStyle(prominent: false))
 			}
 		}
 	}
@@ -325,17 +325,18 @@ private struct FoldingCard<Content: View>: View {
 			}
 		}
 	}
+}
 
-	private struct HeightKey: PreferenceKey {
-		static let defaultValue: CGFloat = 0
-		static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
-			value = nextValue()
-		}
+/// The card's content height, to fold it.
+private struct HeightKey: PreferenceKey {
+	static let defaultValue: CGFloat = 0
+	static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
+		value = nextValue()
 	}
 }
 
 /// The home's buttons: round, as the web's, filled for the one that matters most.
-struct PillButtonStyle: ButtonStyle {
+struct RoundButtonStyle: ButtonStyle {
 	@Environment(\.palette) private var palette
 	let prominent: Bool
 

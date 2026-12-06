@@ -140,7 +140,7 @@ struct TaskSheet: View {
 					Text("Show details")
 						.frame(maxWidth: .infinity)
 				}
-				.buttonStyle(PillButtonStyle(prominent: false))
+				.buttonStyle(RoundButtonStyle(prominent: false))
 				if task.active {
 					Button(role: .destructive) {
 						stopping = true

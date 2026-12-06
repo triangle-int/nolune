@@ -812,7 +812,7 @@ private struct HistoryNote: View {
 				.foregroundStyle(palette.mutedForeground)
 				.multilineTextAlignment(.center)
 			Button("Go home", action: goHome)
-				.buttonStyle(PillButtonStyle(prominent: true))
+				.buttonStyle(RoundButtonStyle(prominent: true))
 		}
 		.padding(16)
 		.frame(maxWidth: .infinity)
