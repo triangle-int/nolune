@@ -39,6 +39,11 @@ private. The web app's `dependencies` (only `better-sqlite3`) are what adapter-n
 CI (`.github/workflows/ci.yml`) runs format, lint, types, tests and the build on every pull request
 and on pushes to `main`.
 
+Pull requests merge themselves: `.github/workflows/auto-merge.yml` turns on auto-merge (squash) for
+every pull request that isn't a draft, and it merges once CI's checks pass, with no review. Which
+checks it waits for is set in the repository's ruleset for `main`; a draft waits until it's marked
+ready, and pull requests from forks are left for a person to merge.
+
 ## Publishing
 
 `npm pack` builds and packs `packages/web/build/` (without source maps), `dist/cli.js` and the
