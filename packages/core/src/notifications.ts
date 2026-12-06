@@ -285,6 +285,26 @@ export function handleNotification(id: string, userId: string, by: string): bool
 	return true;
 }
 
+/**
+ * A task got more work: what it asked (`nolune agent ask`) is answered, so its questions leave the
+ * outbox, for everyone.
+ */
+export function handleTaskQuestions(subagentId: string, by: string): void {
+	const rows = getDb()
+		.update(notification)
+		.set({ handledAt: new Date(), handledBy: by })
+		.where(
+			and(
+				eq(notification.subagentId, subagentId),
+				eq(notification.kind, 'question'),
+				isNull(notification.handledAt)
+			)
+		)
+		.returning({ profileId: notification.profileId })
+		.all();
+	if (rows.length) changed(rows[0].profileId);
+}
+
 export function pruneNotifications(before: Date): void {
 	getDb().delete(notification).where(lt(notification.createdAt, before)).run();
 }

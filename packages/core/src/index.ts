@@ -360,6 +360,7 @@ export {
 	listSubagents,
 	requestSubagentStop,
 	runSubagent,
+	askPeople,
 	steerSubagent,
 	subagentByConversation,
 	subagentLogPath,

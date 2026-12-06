@@ -570,7 +570,7 @@ async function queueMessage(
 function backgroundNote(conversationId: string): string | null {
 	const lines = describeBackground(conversationId);
 	if (!lines.length) return null;
-	return `<background>\nStill running in this conversation's background when this message was sent (\`nolune background\` lists it as it is now; \`nolune background stop <id>\` stops one):\n${lines.join('\n')}\n</background>`;
+	return `<background>\nStill running in this conversation's background, or waiting for an answer, when this message was sent (\`nolune background\` lists it as it is now; \`nolune background stop <id>\` stops one):\n${lines.join('\n')}\n</background>`;
 }
 
 /**

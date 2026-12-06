@@ -13,7 +13,7 @@ import {
 } from './background.ts';
 import { createConversation } from './conversations.ts';
 import { runCommand, type RunCommandResult } from './run-command.ts';
-import { findSubagent, runSubagent, setSubagentStatus } from './subagents.ts';
+import { askPeople, findSubagent, runSubagent, setSubagentStatus } from './subagents.ts';
 import { makeFamily, makePreset } from './test/fixtures.ts';
 
 vi.mock('./run-command.ts', async (importOriginal) => ({
@@ -93,6 +93,25 @@ describe('what runs in the background', () => {
 			'hotels  subagent, starting: Find a hotel.'
 		]);
 		expect(describeBackground(chat('Cleo'))).toEqual([]);
+	});
+
+	it('lists the tasks that asked people something and wait for the answer', () => {
+		const id = chat('Dana');
+		const { subagent: seat } = runSubagent({
+			parentId: id,
+			prompt: 'Book the flight.',
+			report: true
+		});
+		setSubagentStatus(seat.id, 'running');
+		askPeople(seat.conversationId, 'Window or aisle?\nThe 7:05 has both.');
+		// Still working on its turn: it's listed as working, not yet as waiting.
+		expect(describeBackground(id)).toHaveLength(1);
+		setSubagentStatus(seat.id, 'done');
+		expect(describeBackground(id)).toEqual([
+			`${seat.name}  subagent, waiting for an answer: Window or aisle?…`
+		]);
+		runSubagent({ parentId: id, name: seat.name, prompt: 'Window.' });
+		expect(describeBackground(id)).toEqual([`${seat.name}  subagent, starting: Book the flight.`]);
 	});
 });
 

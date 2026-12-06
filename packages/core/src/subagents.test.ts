@@ -13,6 +13,7 @@ import { TOOLS } from './run-command.ts';
 import {
 	MAX_ACTIVE_SUBAGENTS,
 	SubagentError,
+	askPeople,
 	findSubagent,
 	requestSubagentStop,
 	runSubagent,
@@ -23,6 +24,9 @@ import {
 	subagentResult
 } from './subagents.ts';
 import { makeFamily, makePreset } from './test/fixtures.ts';
+import { getDb } from './db/index.ts';
+import { notification } from './db/schema.ts';
+import { eq } from 'drizzle-orm';
 
 /** A chat where Anna already talked with nolune. */
 function parentChat() {
@@ -289,5 +293,26 @@ describe('results', () => {
 		const { subagent } = runSubagent({ parentId: chat.id, prompt: 'x' });
 		deleteConversation(chat.id);
 		expect(getConversation(subagent.conversationId)).toBeUndefined();
+	});
+});
+
+describe('nolune agent ask', () => {
+	it('only works in a subagent, and puts a long question’s first line in the title and all of it in the body', () => {
+		const { chat, profile } = parentChat();
+		expect(() => askPeople(chat.id, 'Window or aisle?')).toThrow(SubagentError);
+		const { subagent } = runSubagent({ parentId: chat.id, prompt: 'Book it.', report: true });
+		expect(() => askPeople(subagent.conversationId, '  ')).toThrow(SubagentError);
+
+		const question = 'Which hotel?\n1. Memmo Alfama, 180 €\n2. Lumiares, 210 €';
+		expect(askPeople(subagent.conversationId, question).question).toBe(question);
+		expect(findSubagent(chat.id, subagent.name)?.question).toBe(question);
+		const outbox = getDb()
+			.select()
+			.from(notification)
+			.where(eq(notification.profileId, profile.id))
+			.all();
+		expect(outbox).toMatchObject([
+			{ kind: 'question', title: 'Which hotel?', body: question, subagentId: subagent.id }
+		]);
 	});
 });

@@ -644,7 +644,7 @@ describe('background commands', () => {
 				{ type: 'text', text: 'Anna: How is it going?' },
 				{
 					type: 'text',
-					text: "<background>\nStill running in this conversation's background when this message was sent (`nolune background` lists it as it is now; `nolune background stop <id>` stops one):\n4242  command, running for under a minute: Downloading the photos\n  $ fetch-photos\n</background>"
+					text: "<background>\nStill running in this conversation's background, or waiting for an answer, when this message was sent (`nolune background` lists it as it is now; `nolune background stop <id>` stops one):\n4242  command, running for under a minute: Downloading the photos\n  $ fetch-photos\n</background>"
 				}
 			]
 		});

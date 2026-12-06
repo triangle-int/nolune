@@ -638,6 +638,11 @@ export const subagent = sqliteTable(
 		 * not only back to the agent that started it (`nolune agent run --report`).
 		 */
 		report: integer('report', { mode: 'boolean' }).notNull().default(false),
+		/**
+		 * What it asked people with `nolune agent ask` and is waiting to hear back on (it's in the
+		 * outbox as a question); more work clears it.
+		 */
+		question: text('question'),
 		createdAt: integer('created_at', { mode: 'timestamp_ms' }).default(now).notNull(),
 		updatedAt: integer('updated_at', { mode: 'timestamp_ms' }).default(now).notNull()
 	},

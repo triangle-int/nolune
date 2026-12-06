@@ -20,6 +20,7 @@ import { getDb } from './db/index.ts';
 import { backgroundCommand, subagent } from './db/schema.ts';
 import { profileDir } from './paths.ts';
 import { getPreset } from './presets.ts';
+import { createNotification, handleTaskQuestions } from './notifications.ts';
 import { getProfile } from './profiles.ts';
 
 /**
@@ -133,12 +134,15 @@ export function appendSubagentLog(s: Pick<Subagent, 'parentId' | 'name'>, text: 
 	}
 }
 
-function taskMessage(name: string, prompt: string): string {
+function taskMessage(name: string, prompt: string, report: boolean): string {
+	const questions = report
+		? "Work it out yourself where you can. When you can't go on without a person's answer (a choice that's theirs to make, something only they know), ask them with `nolune agent ask --prompt \"<one short question>\"` and end your turn: the question shows on the profile's home, and their answer comes back to you as more work. The agent that started you may also send you more messages."
+		: 'Nobody can answer questions while you work, so work it out yourself; the agent that started you may send you more messages.';
 	return `[Task from the nolune agent that started you · you are subagent "${name}"]
 
 ${prompt}
 
-You are a subagent. Another nolune agent started you from one of the family's conversations and is waiting for your result. You have none of that conversation, only this message and what you find on the computer. Nobody can answer questions while you work, so work it out yourself; the agent that started you may send you more messages. Don't do anything destructive or irreversible that the task doesn't clearly ask for; say what you would do in your last message instead. Your last message goes back to that agent as your result: give it what it needs to carry on (what you found or did, paths, links, numbers, what didn't work), without retelling your steps.`;
+You are a subagent. Another nolune agent started you from one of the family's conversations and is waiting for your result. You have none of that conversation, only this message and what you find on the computer. ${questions} Don't do anything destructive or irreversible that the task doesn't clearly ask for; say what you would do in your last message instead. Your last message goes back to that agent as your result: give it what it needs to carry on (what you found or did, paths, links, numbers, what didn't work), without retelling your steps.`;
 }
 
 function moreWorkMessage(prompt: string): string {
@@ -252,12 +256,17 @@ export function runSubagent(input: {
 				content: moreWorkMessage(prompt)
 			});
 			setSubagentStatus(existing.id, 'pending');
+			// More work answers what it asked, if it did.
+			if (existing.question) {
+				getDb().update(subagent).set({ question: null }).where(eq(subagent.id, existing.id)).run();
+				handleTaskQuestions(existing.id, 'nolune');
+			}
 			const report = input.report ?? existing.report;
 			if (report !== existing.report) {
 				getDb().update(subagent).set({ report }).where(eq(subagent.id, existing.id)).run();
 			}
 			return {
-				subagent: { ...existing, status: 'pending' as const, error: null, report },
+				subagent: { ...existing, status: 'pending' as const, error: null, report, question: null },
 				conversation: { ...switched, effort: input.effort ?? conv.effort },
 				created: false
 			};
@@ -290,6 +299,7 @@ export function runSubagent(input: {
 			status: 'pending',
 			error: null,
 			report: input.report ?? false,
+			question: null,
 			createdAt: now(),
 			updatedAt: now()
 		};
@@ -299,7 +309,7 @@ export function runSubagent(input: {
 			kind: 'agent_message',
 			title: chosen,
 			text: prompt,
-			content: taskMessage(chosen, prompt)
+			content: taskMessage(chosen, prompt, input.report ?? false)
 		});
 		return { subagent: row, conversation: conv, created: true };
 	}, LOCKED);
@@ -341,6 +351,40 @@ export function steerSubagent(input: {
 		setSubagentStatus(found.id, 'pending');
 		return { ...found, status: 'pending' as const };
 	}, LOCKED);
+}
+
+/** The longest question the home shows as its line; the rest goes in its card. */
+const QUESTION_LINE = 160;
+
+/**
+ * `nolune agent ask`: a subagent that can't go on without a person's answer asks the profile. The
+ * question goes to the outbox, where the home says it, and the subagent ends its turn waiting; the
+ * agent that started it hears of it with the person's next message (describeBackground) and gives
+ * it the answer as more work (runSubagent), which clears it.
+ */
+export function askPeople(conversationId: string, question: string): Subagent {
+	const text = question.trim();
+	if (!text) throw new SubagentError('the question is empty.');
+	const s = subagentByConversation(conversationId);
+	if (!s) {
+		throw new SubagentError(
+			'only a subagent asks people this way. In a conversation, ask the people in it yourself.'
+		);
+	}
+	const profileId = getConversation(s.conversationId)?.profileId;
+	if (!profileId) throw new SubagentError('the conversation no longer exists.');
+	getDb().update(subagent).set({ question: text }).where(eq(subagent.id, s.id)).run();
+	const lines = text.split('\n');
+	const short = lines.length === 1 && text.length <= QUESTION_LINE;
+	createNotification({
+		profileId,
+		title: short ? text : firstLine(text, QUESTION_LINE),
+		body: short ? '' : text,
+		kind: 'question',
+		conversationId: s.conversationId,
+		subagentId: s.id
+	});
+	return { ...s, question: text };
 }
 
 /** The subagents a command waits for with `nolune agent watch`, if it does. */
