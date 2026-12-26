@@ -19,7 +19,7 @@ export const CAPABILITIES = [
 	'folders',
 	'images',
 	'activities',
-	'home'
+	'tasks'
 ] as const;
 
 /** A page of chats at most, and when the app doesn't say. */
@@ -44,8 +44,6 @@ export function chatSummary(
 		title: string;
 		presetName: string;
 		folderId: string | null;
-		main: boolean;
-		readOnly: boolean;
 		updatedAt: Date;
 	},
 	running: ReadonlySet<string>
@@ -55,9 +53,6 @@ export function chatSummary(
 		title: chat.title,
 		presetName: chat.presetName,
 		folderId: chat.folderId,
-		/** The profile's one conversation; `readOnly`: history from before it, for reading. */
-		main: chat.main,
-		readOnly: chat.readOnly,
 		updatedAt: chat.updatedAt.getTime(),
 		running: running.has(chat.id)
 	};

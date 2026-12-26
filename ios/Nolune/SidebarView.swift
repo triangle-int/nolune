@@ -122,26 +122,13 @@ struct SidebarView: View {
 
 	@ViewBuilder private var browsing: some View {
 		Section {
-			if family.hasHome {
-				Label(String(localized: "sidebar.home", defaultValue: "Home"), systemImage: "house")
-					.tag(Destination.newChat)
-			} else {
-				Label("New chat", systemImage: "square.and.pencil")
-					.tag(Destination.newChat)
-			}
+			Label("New chat", systemImage: "square.and.pencil")
+				.tag(Destination.newChat)
 			ForEach(WebPage.profilePages, id: \.self) { page in
 				Label(page.title, systemImage: page.symbol)
 					.tag(Destination.page(page))
 			}
 		}
-		// Once the profile has its one conversation, folders and old chats live in the archive
-		// (Settings → Archive, ArchiveView); search still finds them.
-		if !family.hasHome {
-			sections
-		}
-	}
-
-	@ViewBuilder private var sections: some View {
 		Section("Folders") {
 			ForEach(family.folders) { folder in
 				DisclosureGroup(isExpanded: expandedBinding(folder.id)) {
@@ -305,9 +292,9 @@ struct SidebarView: View {
 			Button {
 				selection = .newChat
 			} label: {
-				Image(systemName: family.hasHome ? "house" : "square.and.pencil")
+				Image(systemName: "square.and.pencil")
 			}
-			.accessibilityLabel(family.hasHome ? Text(String(localized: "sidebar.home", defaultValue: "Home")) : Text("New chat"))
+			.accessibilityLabel(Text("New chat"))
 		}
 	}
 

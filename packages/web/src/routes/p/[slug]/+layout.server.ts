@@ -1,10 +1,4 @@
-import {
-	findMainConversation,
-	listConversations,
-	listFolders,
-	listMembers,
-	listProfilesForUser
-} from '@nolune/core';
+import { listConversations, listFolders, listMembers, listProfilesForUser } from '@nolune/core';
 import { translations } from '$lib/i18n';
 import { pictureUrl } from '$lib/pictures';
 import { requireProfile } from '$lib/server/access';
@@ -38,18 +32,13 @@ export const load: LayoutServerLoad = ({ locals, params, depends, cookies }) => 
 			)
 		) as Record<string, string>,
 		folders: listFolders(profile.id).map((f) => ({ id: f.id, name: f.name })),
-		/** The profile talks in one conversation: the sidebar lists the chats from before as history. */
-		hasMain: !!findMainConversation(profile.id),
-		// The one conversation is the home, not a row of its own.
-		conversations: listConversations(profile.id)
-			.filter((c) => !c.main)
-			.map((c) => ({
-				id: c.id,
-				title: c.title || m.common.newChat,
-				presetName: c.presetName,
-				folderId: c.folderId,
-				updatedAt: c.updatedAt.getTime()
-			})),
+		conversations: listConversations(profile.id).map((c) => ({
+			id: c.id,
+			title: c.title || m.common.newChat,
+			presetName: c.presetName,
+			folderId: c.folderId,
+			updatedAt: c.updatedAt.getTime()
+		})),
 		sidebarOpen: cookies.get('sidebar_state') !== 'false'
 	};
 };

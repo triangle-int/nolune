@@ -300,21 +300,7 @@ extension Client {
 		try await call("POST", "api/notifications/\(notification)/continue", as: ChatPlace.self)
 	}
 
-	// MARK: The presence home
-
-	/// The profile's one conversation, made the first time it's asked for.
-	func mainChat(_ slug: String) async throws -> ChatSummary {
-		try await call("GET", "api/p/\(slug)/main", as: ChatSummary.self)
-	}
-
-	func outbox(_ slug: String) async throws -> Outbox {
-		try await call("GET", "api/p/\(slug)/outbox", as: Outbox.self)
-	}
-
-	/// Someone dealt with an outbox item: it leaves the outbox for everyone, and stays in the bell.
-	func handled(_ notification: String) async throws {
-		try await call("POST", "api/notifications/\(notification)/handled")
-	}
+	// MARK: Tasks
 
 	func tasks(_ slug: String) async throws -> [AgentTask] {
 		try await call("GET", "api/p/\(slug)/tasks", as: AgentTasks.self).tasks

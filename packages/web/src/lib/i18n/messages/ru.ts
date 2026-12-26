@@ -223,15 +223,6 @@ export const ru: Messages = {
 
 	units: { bytes: 'Б', kilobytes: 'КБ', megabytes: 'МБ' },
 
-	archive: {
-		title: 'Архив',
-		description:
-			'Папки и чаты из времени до единого разговора. Поиск в боковой панели тоже их находит.',
-		chats: 'Чаты',
-		empty: 'В архиве пока ничего нет.',
-		chatCount: (n: number) =>
-			p(n, { one: `${n} чат`, few: `${n} чата`, many: `${n} чатов`, other: `${n} чата` })
-	},
 	settings: {
 		title: 'Настройки',
 		description: 'Ваше имя и фото, и как nolune выглядит на этом устройстве.',
@@ -252,9 +243,7 @@ export const ru: Messages = {
 		soundsHint:
 			'Тихие звуки там, где nolune двигается сам, например при знакомстве с новым профилем.',
 		logOut: 'Выйти',
-		deviceOnly: 'Эти настройки сохраняются только на этом устройстве.',
-		archive: 'Архив',
-		archiveHint: 'Папки и старые чаты'
+		deviceOnly: 'Эти настройки сохраняются только на этом устройстве.'
 	},
 
 	account: {
@@ -336,9 +325,6 @@ export const ru: Messages = {
 		folders: 'Папки',
 		newFolder: 'Новая папка',
 		chats: 'Чаты',
-		home: 'Главная',
-		history: 'История',
-		noHistory: 'Здесь будут чаты, которые были до единого разговора.',
 		working: ', работает',
 		showChats: (folder: string) => `Показать чаты в папке ${folder}`,
 		hideChats: (folder: string) => `Скрыть чаты в папке ${folder}`,
@@ -530,59 +516,33 @@ export const ru: Messages = {
 		labelUnrestricted: 'Команды: без ограничений'
 	},
 
-	presence: {
-		placeholder: 'Напишите nolune',
-		placeholderRunning: 'Добавьте что-нибудь, пока nolune работает…',
-		send: 'Отправить',
+	tasks: {
+		more: (n: number) => `ещё ${n}`,
 		sendFailed: 'Не удалось отправить. Попробуйте ещё раз.',
-		thinking: 'Думает…',
-		conversation: 'Весь разговор',
-		tasksRunning: (n: number) =>
-			p(n, {
-				one: `${n} задача в работе`,
-				few: `${n} задачи в работе`,
-				many: `${n} задач в работе`,
-				other: `${n} задачи в работе`
-			}),
-		moreTasks: (n: number) => `ещё ${n}`,
-		showMore: 'Показать больше',
-		showLess: 'Свернуть',
-		gotIt: 'Понятно',
-		open: 'Открыть',
-		reply: 'Ответить',
-		kinds: {
-			question: 'Вопрос',
-			failure: 'Что-то пошло не так',
-			result: 'Готово',
-			update: 'Новость'
+		statuses: {
+			pending: 'Запускается',
+			running: 'В работе',
+			stopping: 'Останавливается',
+			done: 'Готово',
+			failed: 'Не удалось',
+			stopped: 'Остановлена'
 		},
-		task: {
-			statuses: {
-				pending: 'Запускается',
-				running: 'В работе',
-				stopping: 'Останавливается',
-				done: 'Готово',
-				failed: 'Не удалось',
-				stopped: 'Остановлена'
-			},
-			started: (ago: string) => `начата ${ago}`,
-			from: (chat: string) => `из чата «${chat}»`,
-			noSteps: 'Шагов пока нет.',
-			result: 'Результат',
-			steer: 'Сказать что-то этой задаче',
-			steerPlaceholder: 'Скажите что-то этой задаче, например «только зелёная энергия»',
-			steered: 'Отправлено. Задача прочтёт это на следующем шаге.',
-			stop: 'Остановить',
-			details: 'Подробнее',
-			/** A task that asked people something (`nolune agent ask`) and waits for the answer. */
-			waiting: 'Ждёт тебя',
-			asks: 'Вопрос',
-			answerPlaceholder: 'Ответь здесь',
-			answered: 'Отправлено. Задача продолжит с твоим ответом.'
-		},
-		history: 'Это старый чат. Читайте его здесь, а с nolune говорите на главной.',
-		goHome: 'На главную'
+		started: (ago: string) => `начата ${ago}`,
+		from: (chat: string) => `из чата «${chat}»`,
+		noSteps: 'Шагов пока нет.',
+		result: 'Результат',
+		steer: 'Сказать что-то этой задаче',
+		steerPlaceholder: 'Скажите что-то этой задаче, например «только зелёная энергия»',
+		steered: 'Отправлено. Задача прочтёт это на следующем шаге.',
+		stop: 'Остановить',
+		details: 'Подробнее',
+		/** A task that asked people something (`nolune agent ask`) and waits for the answer. */
+		waiting: 'Ждёт тебя',
+		asks: 'Вопрос',
+		answerPlaceholder: 'Ответь здесь',
+		answered: 'Отправлено. Задача продолжит с твоим ответом.'
 	},
+
 	newChat: {
 		greetings: {
 			morning: [

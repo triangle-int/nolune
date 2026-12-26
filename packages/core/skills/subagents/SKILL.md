@@ -68,17 +68,19 @@ carry on from there. Don't poll or sleep while you wait.
 A background command is killed after an hour unless you pass `timeout_seconds` (up to 86400). If
 `watch` was cut off, the subagent keeps working: run `watch` again.
 
-### Reporting to the home instead
+### Reporting to the notifications instead
 
-`nolune agent run --report` sends the subagent's result, or its failure, to the profile's outbox when
-it ends, where the profile's home shows it to everyone. Use it for work whose result should reach
-people by itself, and then don't watch it: tell the person you're on it and end your turn.
+`nolune agent run --report` sends the subagent's result, or its failure, to the profile's
+notifications when it ends, where everyone in the profile sees it. This chat doesn't hear of it, so
+use it only for work whose result should reach people by itself, not for something this chat goes on
+with. Then don't watch it: tell the person you're on it and end your turn.
 
 A `--report` subagent that can't go on without a person's answer asks with `nolune agent ask` and
-ends its turn. The question shows on the home, and with every message you get, the `<background>`
-note lists it as `<id>  subagent, waiting for an answer: …`. When someone answers, pass it on with
-`nolune agent run <id> --prompt "<their answer>"`: that takes the question off the home, and the
-subagent carries on.
+ends its turn. The question shows in the notifications and on the new chat page, where people can
+answer it, and with every message you get, the `<background>` note lists it as
+`<id>  subagent, waiting for an answer: …`. When someone answers here instead, pass it on with
+`nolune agent run <id> --prompt "<their answer>"`: that clears the question, and the subagent
+carries on.
 
 ## While it works
 

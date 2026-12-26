@@ -1,7 +1,7 @@
 import SwiftUI
 
 /**
- * A task from the home's chips or an outbox item, as the web's sheet shows it: how it's doing and
+ * A task from the new chat's chips (TaskChips), as the web's sheet shows it: how it's doing and
  * where it came from, the steps it took (the newest pulsing while it works), what went wrong or its
  * result, a box to tell it something, which it reads at its next step, its own chat, and Stop.
  */

@@ -1,48 +1,63 @@
-import { redirect } from '@sveltejs/kit';
+import { fail, redirect } from '@sveltejs/kit';
 import {
-	findMainConversation,
+	EFFORTS,
+	commandMode,
+	currentSuggestions,
 	getDefaultPreset,
-	listTasks,
-	mainConversation,
-	outboxFor,
-	sendMessage
+	getFolder,
+	listPresets,
+	listTasks
 } from '@nolune/core';
 import { translations } from '$lib/i18n';
 import { requireProfile } from '$lib/server/access';
-import { chatPageData } from '$lib/server/chat-page';
+import { startChat } from '$lib/server/chats';
+import { withIcons } from '$lib/server/suggestions';
 import type { Actions, PageServerLoad } from './$types';
 
-/**
- * The profile's home: its one conversation as a chat, its assistant and name on top with its
- * tasks under them, and the outbox's top item over the composer. Opening it the first time makes
- * that conversation, and the chats from before become history.
- */
-export const load: PageServerLoad = ({ locals, params, depends }) => {
-	// Pushed by /api/events as the outbox and the tasks change.
-	depends('nolune:notifications', 'nolune:tasks');
+export const load: PageServerLoad = ({ locals, params, url, depends }) => {
+	// Pushed by /api/events as the tasks change.
+	depends('nolune:tasks');
 	const { user, profile } = requireProfile(locals, params.slug);
-	const main = getDefaultPreset() ? mainConversation(profile, user.id) : undefined;
+	// `?folder=<id>` starts the chat in that folder.
+	const folderId = url.searchParams.get('folder');
+	// Made for this person from the profile's memory. When it changed since, the page fetches new ones.
+	const suggestions = currentSuggestions(profile.slug, { id: user.id, name: user.name });
 	return {
-		main: main ? chatPageData(main, translations(locals.locale).m) : null,
-		outbox: outboxFor(user.id, profile.id),
-		tasks: listTasks(profile.id)
+		suggestions: withIcons(suggestions.suggestions, translations(locals.locale).m),
+		suggestionsStale: suggestions.stale,
+		presets: listPresets().map((p) => ({ id: p.id, name: p.name, provider: p.provider })),
+		defaultPresetId: getDefaultPreset()?.id ?? '',
+		efforts: [...EFFORTS],
+		commandMode: commandMode(),
+		tasks: listTasks(profile.id),
+		folderId: folderId && getFolder(profile.id, folderId) ? folderId : null,
+		// Picks the greeting, so the page the server renders and the browser's show the same one.
+		greetingSeed: Math.random()
 	};
 };
 
 export const actions: Actions = {
 	/**
-	 * A folder's page still posts its new chat here: the message goes to the profile's one
-	 * conversation, and the home shows the reply.
+	 * Starts a conversation, in a folder if one was picked, with its first message when one was
+	 * typed or files attached. The folder's page posts here too.
 	 */
 	default: async ({ locals, params, request }) => {
 		const { user, profile } = requireProfile(locals, params.slug);
 		const form = await request.formData();
-		const text = form.get('text')?.toString().trim() ?? '';
-		const uploads = form.getAll('upload').map(String);
-		const main = findMainConversation(profile.id) ?? mainConversation(profile, user.id);
-		if (text || uploads.length) {
-			await sendMessage(main.id, { id: user.id, name: user.name }, text, uploads);
-		}
-		redirect(303, `/p/${profile.slug}`);
+		const started = await startChat(
+			user,
+			profile,
+			{
+				presetId: form.get('preset')?.toString() ?? '',
+				effort: form.get('effort')?.toString() ?? 'medium',
+				text: form.get('text')?.toString().trim() ?? '',
+				uploads: form.getAll('upload').map(String),
+				folderId: form.get('folder')?.toString() || null,
+				commands: form.get('commands')?.toString()
+			},
+			translations(locals.locale).m
+		);
+		if (!started.conversation) return fail(started.status, { message: started.message });
+		redirect(303, `/p/${profile.slug}/c/${started.conversation.id}`);
 	}
 };

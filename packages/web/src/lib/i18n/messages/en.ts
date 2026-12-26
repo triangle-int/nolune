@@ -83,14 +83,6 @@ export const en = {
 
 	units: { bytes: 'B', kilobytes: 'KB', megabytes: 'MB' },
 
-	archive: {
-		title: 'Archive',
-		description:
-			'Folders and chats from before the one conversation. Search in the sidebar finds them too.',
-		chats: 'Chats',
-		empty: 'Nothing archived yet.',
-		chatCount: (n: number) => p(n, { one: `${n} chat`, other: `${n} chats` })
-	},
 	settings: {
 		title: 'Settings',
 		description: 'Your name and picture, and how nolune looks on this device.',
@@ -109,9 +101,7 @@ export const en = {
 		sounds: 'Sounds',
 		soundsHint: 'Soft sounds where nolune moves on its own, like the welcome of a new profile.',
 		logOut: 'Log out',
-		deviceOnly: 'These settings are saved on this device only.',
-		archive: 'Archive',
-		archiveHint: 'Folders and old chats'
+		deviceOnly: 'These settings are saved on this device only.'
 	},
 
 	account: {
@@ -192,9 +182,6 @@ export const en = {
 		folders: 'Folders',
 		newFolder: 'New folder',
 		chats: 'Chats',
-		home: 'Home',
-		history: 'History',
-		noHistory: 'Chats from before the one conversation show up here.',
 		working: ', working',
 		showChats: (folder: string) => `Show the chats in ${folder}`,
 		hideChats: (folder: string) => `Hide the chats in ${folder}`,
@@ -380,57 +367,34 @@ export const en = {
 		labelUnrestricted: 'Commands: unrestricted'
 	},
 
-	/** The profile's home: its assistant says one thing at a time, its tasks around it. */
-	presence: {
-		placeholder: 'Type to nolune',
-		placeholderRunning: 'Add something while nolune works…',
-		send: 'Send',
+	/** The profile's subagents as its tasks: chips on the new chat's page, and a task's sheet. */
+	tasks: {
+		more: (n: number) => `+${n} more`,
 		sendFailed: "Couldn't send that. Try again.",
-		thinking: 'Thinking…',
-		/** Opens the profile's one conversation, all of it. */
-		conversation: 'Whole conversation',
-		tasksRunning: (n: number) => p(n, { one: `${n} task running`, other: `${n} tasks running` }),
-		moreTasks: (n: number) => `+${n} more`,
-		showMore: 'Show more',
-		showLess: 'Show less',
-		gotIt: 'Got it',
-		open: 'Open',
-		reply: 'Reply',
-		/** The outbox's items, as the line above them says what they are. */
-		kinds: {
-			question: 'A question',
-			failure: 'Something went wrong',
-			result: 'Done',
-			update: 'News'
+		statuses: {
+			pending: 'Starting',
+			running: 'Working',
+			stopping: 'Stopping',
+			done: 'Done',
+			failed: 'Failed',
+			stopped: 'Stopped'
 		},
-		task: {
-			statuses: {
-				pending: 'Starting',
-				running: 'Working',
-				stopping: 'Stopping',
-				done: 'Done',
-				failed: 'Failed',
-				stopped: 'Stopped'
-			},
-			started: (ago: string) => `started ${ago}`,
-			from: (chat: string) => `from ${chat}`,
-			noSteps: 'No steps yet.',
-			result: 'Result',
-			steer: 'Tell this task something',
-			steerPlaceholder: 'Tell this task something, like “green energy only”',
-			steered: 'Sent. It reads it at its next step.',
-			stop: 'Stop',
-			details: 'Show details',
-			/** A task that asked people something (`nolune agent ask`) and waits for the answer. */
-			waiting: 'Waiting on you',
-			asks: 'It asks',
-			answerPlaceholder: 'Answer it here',
-			answered: 'Sent. It carries on with your answer.'
-		},
-		/** In an older chat, once the profile talks in one conversation. */
-		history: 'This chat is from before. Read it here, and talk to nolune at home.',
-		goHome: 'Go home'
+		started: (ago: string) => `started ${ago}`,
+		from: (chat: string) => `from ${chat}`,
+		noSteps: 'No steps yet.',
+		result: 'Result',
+		steer: 'Tell this task something',
+		steerPlaceholder: 'Tell this task something, like “green energy only”',
+		steered: 'Sent. It reads it at its next step.',
+		stop: 'Stop',
+		details: 'Show details',
+		/** A task that asked people something (`nolune agent ask`) and waits for the answer. */
+		waiting: 'Waiting on you',
+		asks: 'It asks',
+		answerPlaceholder: 'Answer it here',
+		answered: 'Sent. It carries on with your answer.'
 	},
+
 	newChat: {
 		/**
 		 * Above the new chat's message box, one at random: for the part of the day in the

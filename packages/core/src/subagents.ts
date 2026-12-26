@@ -136,7 +136,7 @@ export function appendSubagentLog(s: Pick<Subagent, 'parentId' | 'name'>, text: 
 
 function taskMessage(name: string, prompt: string, report: boolean): string {
 	const questions = report
-		? "Work it out yourself where you can. When you can't go on without a person's answer (a choice that's theirs to make, something only they know), ask them with `nolune agent ask --prompt \"<one short question>\"` and end your turn: the question shows on the profile's home, and their answer comes back to you as more work. The agent that started you may also send you more messages."
+		? "Work it out yourself where you can. When you can't go on without a person's answer (a choice that's theirs to make, something only they know), ask them with `nolune agent ask --prompt \"<one short question>\"` and end your turn: the question shows in the profile's notifications and on its new chat page, and their answer comes back to you as more work. The agent that started you may also send you more messages."
 		: 'Nobody can answer questions while you work, so work it out yourself; the agent that started you may send you more messages.';
 	return `[Task from the nolune agent that started you · you are subagent "${name}"]
 
@@ -353,14 +353,15 @@ export function steerSubagent(input: {
 	}, LOCKED);
 }
 
-/** The longest question the home shows as its line; the rest goes in its card. */
+/** The longest question that is its notification's title as it is; a longer one goes in its body. */
 const QUESTION_LINE = 160;
 
 /**
  * `nolune agent ask`: a subagent that can't go on without a person's answer asks the profile. The
- * question goes to the outbox, where the home says it, and the subagent ends its turn waiting; the
- * agent that started it hears of it with the person's next message (describeBackground) and gives
- * it the answer as more work (runSubagent), which clears it.
+ * question goes to the profile's notifications, and the subagent ends its turn waiting. People answer
+ * it on its task's sheet (steerTask), or the agent that started it hears of it with the person's
+ * next message (describeBackground) and gives it the answer as more work (runSubagent), which
+ * clears it.
  */
 export function askPeople(conversationId: string, question: string): Subagent {
 	const text = question.trim();

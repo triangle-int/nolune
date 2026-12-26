@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { onDestroy, untrack, type Snippet } from 'svelte';
+	import { onDestroy, untrack } from 'svelte';
 	import { enhance } from '$app/forms';
 	import { invalidate } from '$app/navigation';
 	import { resolve } from '$app/paths';
@@ -90,8 +90,6 @@
 			heldBy: ChatModel['provider'][];
 			/** A background run nobody has continued yet. */
 			hidden: boolean;
-			/** History from before the profile's one conversation: read, don't write. */
-			readOnly: boolean;
 			cacheTtl: '5m' | '1h';
 			/** How its commands run, until the chat says otherwise live. */
 			commands: ChatCommands;
@@ -111,14 +109,6 @@
 		folderId: string | null;
 		/** The profile's assistant avatar, shown with every reply. */
 		avatar: Avatar;
-		/**
-		 * The profile's home, for its one conversation: a header of its own floating over the
-		 * messages, given the chat's menu to place and whether nolune is working on a reply, in
-		 * place of the page header.
-		 */
-		header?: Snippet<[Snippet, boolean]>;
-		/** Above the composer, given a way to focus it: the home's outbox. */
-		dock?: Snippet<[() => void]>;
 	}
 
 	let {
@@ -130,14 +120,8 @@
 		pictures,
 		folders,
 		folderId,
-		avatar,
-		header,
-		dock
+		avatar
 	}: Props = $props();
-	/** The home's one conversation: not renamed, moved or deleted. */
-	const home = $derived(!!header);
-	/** The home's header floats over the messages, which start under it. */
-	let headerHeight = $state(0);
 
 	const prefs = getPreferences();
 	const { m } = getI18n();
@@ -859,34 +843,65 @@
 	</div>
 {/snippet}
 
-<!-- The chat's menu: in the page header, or wherever the home's header puts it. -->
-{#snippet chatMenu()}
-	<DropdownMenu.Root>
-		<DropdownMenu.Trigger
-			class="flex size-10 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground aria-expanded:bg-muted"
-			aria-label={m.chat.options}
+<PageHeader>
+	{#if folder}
+		<a
+			href={resolve('/p/[slug]/f/[folder]', { slug: page.params.slug ?? '', folder: folder.id })}
+			class="hidden max-w-48 shrink-0 items-center gap-1.5 truncate rounded-lg text-base text-muted-foreground hover:text-foreground sm:flex sm:text-lg"
 		>
-			<EllipsisIcon class="size-5" />
-		</DropdownMenu.Trigger>
-		<DropdownMenu.Content align="end" class="w-60">
-			{#if prefs.technical}
-				<DropdownMenu.Label class="font-normal">
-					<span class="block truncate text-foreground">{model.presetName}</span>
-					{#if usage}
-						<span class="block"
-							>{m.chat.contextMenu(
-								formatTokens(contextUsed),
-								formatTokens(model.contextWindow)
-							)}</span
-						>
-						<span class="block"
-							>{m.chat.cachedOverall(formatPercent(cacheHitRate(usage.total)))}</span
-						>
-					{/if}
-				</DropdownMenu.Label>
-				<DropdownMenu.Separator />
-			{/if}
-			{#if !home}
+			<FolderIcon class="size-4 shrink-0" />
+			<span class="truncate">{folder.name}</span>
+		</a>
+		<span class="hidden text-muted-foreground sm:inline">/</span>
+	{/if}
+	<h1 class="min-w-0 truncate text-base font-medium sm:text-lg"><TypedText text={title} /></h1>
+	{#if prefs.technical && usage}
+		<Tooltip.Root>
+			<Tooltip.Trigger
+				class="hidden shrink-0 rounded-full bg-muted px-2.5 py-1 text-xs text-muted-foreground sm:block"
+			>
+				{m.chat.contextChip(
+					formatTokens(contextUsed),
+					formatTokens(model.contextWindow),
+					formatPercent(cacheHitRate(usage.last))
+				)}
+			</Tooltip.Trigger>
+			<Tooltip.Content class="max-w-sm flex-col items-start gap-0.5">
+				<span
+					>{m.chat.contextUsed(formatTokens(contextUsed), formatTokens(model.contextWindow))}</span
+				>
+				<span>{cacheSummary(m.chat.lastReply, usage.last)}</span>
+				<span>{cacheSummary(m.chat.wholeConversation, usage.total)}</span>
+			</Tooltip.Content>
+		</Tooltip.Root>
+	{/if}
+
+	{#snippet actions()}
+		<DropdownMenu.Root>
+			<DropdownMenu.Trigger
+				class="flex size-10 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground aria-expanded:bg-muted"
+				aria-label={m.chat.options}
+			>
+				<EllipsisIcon class="size-5" />
+			</DropdownMenu.Trigger>
+			<DropdownMenu.Content align="end" class="w-60">
+				{#if prefs.technical}
+					<DropdownMenu.Label class="font-normal">
+						<span class="block truncate text-foreground">{model.presetName}</span>
+						{#if usage}
+							<span class="block"
+								>{m.chat.contextMenu(
+									formatTokens(contextUsed),
+									formatTokens(model.contextWindow)
+								)}</span
+							>
+							<span class="block"
+								>{m.chat.cachedOverall(formatPercent(cacheHitRate(usage.total)))}</span
+							>
+						{/if}
+					</DropdownMenu.Label>
+					<DropdownMenu.Separator />
+				{/if}
 				<DropdownMenu.Item onSelect={() => (renaming = { id: conversation.id, title })}>
 					<PencilIcon />
 					{m.common.rename}
@@ -897,76 +912,31 @@
 					onmove={move}
 					onnew={() => (creatingFolder = true)}
 				/>
-			{/if}
-			{#if compactable}
-				<DropdownMenu.Item disabled={chat.running} onSelect={() => (compactOpen = true)}>
-					<ListCollapseIcon />
-					{m.chat.compact}
-				</DropdownMenu.Item>
-			{/if}
-			{#if !conversation.subagent}
-				<DropdownMenu.Item
-					disabled={chat.running || reloading}
-					title={m.chat.tools.reloadHint}
-					onSelect={reloadTools}
-				>
-					<RefreshCwIcon />
-					{m.chat.tools.reload}
-				</DropdownMenu.Item>
-			{/if}
-			{#if !home}
+				{#if compactable}
+					<DropdownMenu.Item disabled={chat.running} onSelect={() => (compactOpen = true)}>
+						<ListCollapseIcon />
+						{m.chat.compact}
+					</DropdownMenu.Item>
+				{/if}
+				{#if !conversation.subagent}
+					<DropdownMenu.Item
+						disabled={chat.running || reloading}
+						title={m.chat.tools.reloadHint}
+						onSelect={reloadTools}
+					>
+						<RefreshCwIcon />
+						{m.chat.tools.reload}
+					</DropdownMenu.Item>
+				{/if}
 				<DropdownMenu.Separator />
 				<DropdownMenu.Item variant="destructive" onSelect={() => (deleteOpen = true)}>
 					<Trash2Icon />
 					{m.common.delete}
 				</DropdownMenu.Item>
-			{/if}
-		</DropdownMenu.Content>
-	</DropdownMenu.Root>
-{/snippet}
-
-{#if !header}
-	<PageHeader>
-		{#if folder}
-			<a
-				href={resolve('/p/[slug]/f/[folder]', { slug: page.params.slug ?? '', folder: folder.id })}
-				class="hidden max-w-48 shrink-0 items-center gap-1.5 truncate rounded-lg text-base text-muted-foreground hover:text-foreground sm:flex sm:text-lg"
-			>
-				<FolderIcon class="size-4 shrink-0" />
-				<span class="truncate">{folder.name}</span>
-			</a>
-			<span class="hidden text-muted-foreground sm:inline">/</span>
-		{/if}
-		<h1 class="min-w-0 truncate text-base font-medium sm:text-lg"><TypedText text={title} /></h1>
-		{#if prefs.technical && usage}
-			<Tooltip.Root>
-				<Tooltip.Trigger
-					class="hidden shrink-0 rounded-full bg-muted px-2.5 py-1 text-xs text-muted-foreground sm:block"
-				>
-					{m.chat.contextChip(
-						formatTokens(contextUsed),
-						formatTokens(model.contextWindow),
-						formatPercent(cacheHitRate(usage.last))
-					)}
-				</Tooltip.Trigger>
-				<Tooltip.Content class="max-w-sm flex-col items-start gap-0.5">
-					<span
-						>{m.chat.contextUsed(
-							formatTokens(contextUsed),
-							formatTokens(model.contextWindow)
-						)}</span
-					>
-					<span>{cacheSummary(m.chat.lastReply, usage.last)}</span>
-					<span>{cacheSummary(m.chat.wholeConversation, usage.total)}</span>
-				</Tooltip.Content>
-			</Tooltip.Root>
-		{/if}
-
-		{#snippet actions()}
-			{@render chatMenu()}
-		{/snippet}
-	</PageHeader>
-{/if}
+			</DropdownMenu.Content>
+		</DropdownMenu.Root>
+	{/snippet}
+</PageHeader>
 
 {#if conversation.subagent}
 	<div class="mx-auto w-full max-w-3xl px-4">
@@ -983,16 +953,6 @@
 			</Rich>
 		</p>
 	</div>
-{:else if conversation.readOnly}
-	<div class="mx-auto w-full max-w-3xl px-4">
-		<p class="rounded-2xl bg-muted px-4 py-2 text-center text-sm text-muted-foreground">
-			{m.presence.history}
-			<a
-				href={resolve('/p/[slug]', { slug: page.params.slug ?? '' })}
-				class="text-foreground underline underline-offset-2">{m.presence.goHome}</a
-			>
-		</p>
-	</div>
 {:else if conversation.hidden && !continued}
 	<div class="mx-auto w-full max-w-3xl px-4">
 		<p class="rounded-2xl bg-muted px-4 py-2 text-center text-sm text-muted-foreground">
@@ -1002,11 +962,6 @@
 {/if}
 
 <div class="relative min-h-0 flex-1">
-	{#if header}
-		<div bind:clientHeight={headerHeight} class="absolute inset-x-0 top-0 z-10">
-			{@render header(chatMenu, chat.running || chat.queued.length > 0)}
-		</div>
-	{/if}
 	<!--
 		Relative, so what's positioned in the chat (text only screen readers read, say) is placed in
 		it. Placed outside it, deep down a long chat, it would stretch the page itself, and scrolling
@@ -1020,7 +975,6 @@
 	>
 		<div
 			class="mx-auto flex max-w-3xl flex-col gap-7 px-4 pt-4 sm:px-6"
-			style:padding-top={header ? `${headerHeight + 8}px` : undefined}
 			style:padding-bottom="{composerHeight + 16}px"
 		>
 			{#if chat.loaded && chat.messages.length === 0 && chat.queued.length === 0 && !chat.running}
@@ -1171,7 +1125,7 @@
 				<TypingIndicator {typists} {pictures} />
 			{/if}
 
-			{#if chat.error || (unanswered && !conversation.subagent && !conversation.readOnly)}
+			{#if chat.error || (unanswered && !conversation.subagent)}
 				<div class="relative flex flex-col gap-3">
 					{#if !liveReply}
 						<!-- No reply to carry the avatar, so it waits here, by what to do next. -->
@@ -1186,7 +1140,7 @@
 								<span class="block font-medium">{m.chat.errorTitle}</span>
 								<span class="block text-muted-foreground">{chat.error}</span>
 							</span>
-							{#if !conversation.subagent && !conversation.readOnly}
+							{#if !conversation.subagent}
 								<Button size="sm" variant="outline" onclick={() => post('continue')}>
 									<RotateCcwIcon />
 									{m.common.tryAgain}
@@ -1216,7 +1170,6 @@
 				<ArrowDownIcon class="size-4" />
 			</button>
 		{/if}
-		{@render dock?.(() => textarea?.focus())}
 		{#if chat.toolChanges && !conversation.subagent}
 			<div
 				class="mb-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-2 rounded-2xl border bg-background px-4 py-2 text-sm shadow-sm"
@@ -1234,9 +1187,7 @@
 				>
 			</div>
 		{/if}
-		{#if conversation.readOnly}
-			<!-- History: the banner above says where to talk now. -->
-		{:else if conversation.subagent}
+		{#if conversation.subagent}
 			<div
 				class="flex items-center justify-between gap-3 rounded-[26px] border bg-background px-5 py-3 text-sm text-muted-foreground shadow-sm"
 			>

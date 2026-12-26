@@ -8,7 +8,7 @@
 	import * as Sheet from '$lib/components/ui/sheet';
 	import Markdown from '$lib/components/chat/Markdown.svelte';
 	import { getI18n } from '$lib/i18n';
-	import { ago } from '$lib/presence';
+	import { formatAgo } from '$lib/format';
 
 	interface Props {
 		slug: string;
@@ -19,7 +19,8 @@
 
 	let { slug, task, onclose }: Props = $props();
 
-	const { m } = getI18n();
+	const i18n = getI18n();
+	const { m } = i18n;
 	let steer = $state('');
 	let sending = $state(false);
 	let note = $state<string | null>(null);
@@ -47,10 +48,10 @@
 		sending = false;
 		if (res?.ok) {
 			steer = '';
-			note = waiting ? m.presence.task.answered : m.presence.task.steered;
+			note = waiting ? m.tasks.answered : m.tasks.steered;
 			await invalidate('nolune:tasks');
 		} else {
-			note = res ? await res.text() : m.presence.sendFailed;
+			note = res ? await res.text() : m.tasks.sendFailed;
 		}
 	}
 
@@ -73,9 +74,9 @@
 		{#if task}
 			<Sheet.Header class="gap-1 border-b p-5">
 				<Sheet.Description class="text-xs">
-					{waiting ? m.presence.task.waiting : m.presence.task.statuses[task.status]} · {m.presence.task.started(
-						ago(task.startedAt, m)
-					)}{task.parentTitle ? ` · ${m.presence.task.from(task.parentTitle)}` : ''}
+					{waiting ? m.tasks.waiting : m.tasks.statuses[task.status]} · {m.tasks.started(
+						formatAgo(task.startedAt, i18n)
+					)}{task.parentTitle ? ` · ${m.tasks.from(task.parentTitle)}` : ''}
 				</Sheet.Description>
 				<Sheet.Title class="text-xl leading-snug">{task.title}</Sheet.Title>
 			</Sheet.Header>
@@ -84,7 +85,7 @@
 				{#if waiting && task.question}
 					<section class="flex flex-col gap-2">
 						<h3 class="text-xs font-medium text-amber-700 uppercase dark:text-amber-400">
-							{m.presence.task.asks}
+							{m.tasks.asks}
 						</h3>
 						<div class="rounded-2xl border border-amber-500/30 bg-amber-500/10 px-4 py-3">
 							<Markdown
@@ -113,7 +114,7 @@
 						{/each}
 					</ol>
 				{:else}
-					<p class="text-muted-foreground">{m.presence.task.noSteps}</p>
+					<p class="text-muted-foreground">{m.tasks.noSteps}</p>
 				{/if}
 
 				{#if task.status === 'failed' && task.error}
@@ -127,7 +128,7 @@
 				{#if task.result}
 					<section class="flex flex-col gap-2">
 						<h3 class="text-xs font-medium text-muted-foreground uppercase">
-							{m.presence.task.result}
+							{m.tasks.result}
 						</h3>
 						<div class="rounded-2xl bg-muted/60 px-4 py-3">
 							<Markdown
@@ -143,13 +144,11 @@
 			<div class="flex flex-col gap-3 border-t p-5">
 				{#if task.active || waiting}
 					<form onsubmit={sendSteer} class="flex flex-col gap-1.5">
-						<label for="task-steer" class="sr-only">{m.presence.task.steer}</label>
+						<label for="task-steer" class="sr-only">{m.tasks.steer}</label>
 						<input
 							id="task-steer"
 							bind:value={steer}
-							placeholder={waiting
-								? m.presence.task.answerPlaceholder
-								: m.presence.task.steerPlaceholder}
+							placeholder={waiting ? m.tasks.answerPlaceholder : m.tasks.steerPlaceholder}
 							disabled={sending}
 							class="h-11 rounded-full border bg-background px-4 text-[15px] outline-none focus-visible:ring-2 focus-visible:ring-ring"
 						/>
@@ -163,14 +162,14 @@
 						variant="secondary"
 						class="h-11 flex-1 rounded-full"
 						href={resolve('/p/[slug]/c/[id]', { slug, id: task.conversationId })}
-						>{m.presence.task.details}</Button
+						>{m.tasks.details}</Button
 					>
 					{#if task.active}
 						<Button
 							variant="destructive"
 							class="h-11 flex-1 rounded-full"
 							disabled={stopping || task.status === 'stopping'}
-							onclick={stop}>{m.presence.task.stop}</Button
+							onclick={stop}>{m.tasks.stop}</Button
 						>
 					{/if}
 				</div>

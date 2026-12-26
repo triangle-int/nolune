@@ -40,20 +40,16 @@ PROFILE = {
 }
 
 
-def chat(id, title, minutes, folder=None, running=False, main=False, read_only=False):
-    return {"id": id, "title": title, "presetName": "Sonnet", "folderId": folder, "updatedAt": NOW - minutes * MINUTE, "running": running, "main": main, "readOnly": read_only}
+def chat(id, title, minutes, folder=None, running=False):
+    return {"id": id, "title": title, "presetName": "Sonnet", "folderId": folder, "updatedAt": NOW - minutes * MINUTE, "running": running}
 
 
-# The profile's one conversation, which the home shows (and the list leaves out), and the chats
-# from before it, history now. The trip's stays open, for the chat's screen.
-MAIN = chat("home", "Smiths", 1, main=True)
 CHATS = [
-    MAIN,
     chat("trip", "Packing for Kyoto", 2, folder="japan", running=True),
-    chat("rain", "Will it rain tomorrow?", 5, read_only=True),
-    chat("groceries", "Weekly groceries", 60, read_only=True),
-    chat("printer", "Fix the printer", 60 * 26, read_only=True),
-    chat("birthday", "Max's birthday party", 60 * 50, read_only=True),
+    chat("rain", "Will it rain tomorrow?", 5),
+    chat("groceries", "Weekly groceries", 60),
+    chat("printer", "Fix the printer", 60 * 26),
+    chat("birthday", "Max's birthday party", 60 * 50),
 ]
 
 
@@ -61,7 +57,7 @@ def task(id, title, minutes, steps, status="running", result=None, question=None
     return {
         "id": id, "name": id, "title": title, "status": status, "active": status == "running",
         "startedAt": NOW - minutes * MINUTE, "updatedAt": NOW - MINUTE, "conversationId": "task-" + id,
-        "parentId": "home", "parentTitle": "Smiths", "steps": steps, "result": result, "error": None,
+        "parentId": "trip", "parentTitle": "Packing for Kyoto", "steps": steps, "result": result, "error": None,
         "question": question,
     }
 
@@ -81,11 +77,6 @@ TASKS = [
     task("agent-4", "Book the Lisbon flight", 9, ["Comparing morning flights"], status="done",
          question="Window or aisle?"),
 ]
-
-OUTBOX = {
-    "top": {"id": "o1", "title": "Octopus Agile is £12 a month cheaper", "body": PLANS, "level": "info", "kind": "result", "subagentId": "agent-1", "createdAt": NOW - MINUTE, "profile": {"slug": "smiths", "name": "Smiths", "avatar": "moon"}, "conversationId": None},
-    "rest": [],
-}
 
 BELL = {
     "items": [
@@ -172,14 +163,6 @@ SNAPSHOT = {
     },
 }
 
-HOME_SNAPSHOT = {
-    "type": "snapshot",
-    "snapshot": dict(SNAPSHOT["snapshot"], title="Smiths", running=False, typing=[], results={}, entries=[
-        {"type": "human", "key": "m1", "message": {"id": 1, "kind": "human", "senderId": "anna", "senderName": "Anna Smith", "text": "Can you find us a cheaper energy plan?", "attachments": [], "queued": False, "createdAt": NOW - 12 * MINUTE}},
-        {"type": "reply", "key": "reply-1", "parts": [{"type": "text", "key": "reply-1-0", "text": "On it. I'll compare the tariffs and tell you what I find.", "media": {}}], "messageIds": [2], "usage": None, "stopReasons": ["end_turn"], "models": ["claude-sonnet-5"], "live": False, "at": NOW - 12 * MINUTE},
-    ]),
-}
-
 
 class Nolune(BaseHTTPRequestHandler):
     def log_message(self, format, *args):
@@ -217,7 +200,7 @@ class Nolune(BaseHTTPRequestHandler):
             if SIGNED_IN:
                 server["capabilities"] = [
                     "chats", "notifications", "transcript", "memory", "automations",
-                    "skills", "profile", "folders", "images", "activities", "home",
+                    "skills", "profile", "folders", "images", "activities", "tasks",
                 ]
             return self.answer(server)
         if not SIGNED_IN:
@@ -234,10 +217,6 @@ class Nolune(BaseHTTPRequestHandler):
             return self.answer({"folders": [{"id": "japan", "name": "Trip to Japan"}]})
         if path == "/api/p/smiths/new-chat":
             return self.answer(OPTIONS)
-        if path == "/api/p/smiths/main":
-            return self.answer(MAIN)
-        if path == "/api/p/smiths/outbox":
-            return self.answer(OUTBOX)
         if path == "/api/p/smiths/tasks":
             return self.answer({"tasks": TASKS})
         pages = {
@@ -257,8 +236,6 @@ class Nolune(BaseHTTPRequestHandler):
             return self.stream()
         if path == "/api/p/smiths/running":
             return self.stream({"running": ["trip"]})
-        if path == "/api/c/home/transcript":
-            return self.stream(HOME_SNAPSHOT)
         if path.startswith("/api/c/") and path.endswith("/transcript"):
             return self.stream(SNAPSHOT)
         return self.answer({"message": "Not found"}, 404)

@@ -1495,9 +1495,8 @@ automations, it's a CLI command and a built-in skill (`subagents`), not a tool.
   ends, its result. `GET /api/p/<slug>/tasks` lists the ones working, then those that ended in the
   last day; `/api/events` says `tasks` whenever one starts, takes a step or ends, and
   `POST /api/p/<slug>/tasks/<id>/stop` stops one as Stop in its chat does.
-- **The outbox** is the profile's notifications that nobody has dealt with yet, ranked for the
-  avatar to say one at a time: questions, then failures, then results, then updates (each
-  notification has a `kind`), newest first within a kind. `nolune agent run --report` makes a task
+- **The outbox** is the profile's notifications that nobody has dealt with yet, ranked:
+  questions, then failures, then results, then updates (each notification has a `kind`), newest first within a kind. `nolune agent run --report` makes a task
   whose result, or failure, goes there when it ends (a stopped one doesn't: whoever stopped it
   knows), with the task as `subagentId`. `GET /api/p/<slug>/outbox` returns `{ top, rest }` for the
   signed-in person, minus what they dismissed; `POST /api/notifications/<id>/handled` takes one out
@@ -1509,31 +1508,18 @@ automations, it's a CLI command and a built-in skill (`subagents`), not a tool.
   result is reported: the task is waiting, which `GET …/tasks` shows as its `question`. The parent
   agent sees it in the `<background>` note with each message (`<id>  subagent, waiting for an
 answer: …`) and passes the answer on with `nolune agent run <id> --prompt "<answer>"`, which clears
-  the question and marks its outbox item handled; the result reports as usual when that work ends. People can also answer on the task's sheet, where the box that steers a working task sends a waiting one its answer (`steerTask`), and the home shows waiting tasks first among its chips, in amber, as "Waiting on you".
-- **The front agent** is the profile's one conversation (below): its system prompt has a section
-  for it (`MAIN_SECTION` in `prompt.ts`, rebuilt into existing ones like any prompt change). It leads
-  each reply with one short sentence, since the home shows that as the avatar's line, does quick
-  things itself, and hands slow work to `--report` tasks without watching them: it says it's on it
-  and ends its turn, and the result reaches people on the home by itself. It steers a working task
-  when someone adds to it, and answers a waiting one as above.
-- **One conversation per profile** (`main-conversation.ts`): people talk to nolune in the
-  profile's one conversation, and topics live as tasks rather than chats of their own.
-  `GET /api/p/<slug>/main` returns it, made with the default model the first time it's asked for;
-  that also turns the profile's visible chats so far into history (`readOnly`), which people read
-  but can't write in or retry (403). After that, starting a chat answers 409. Background runs and
-  subagents keep their hidden conversations. Chat summaries carry `main` and `readOnly`. Apps from
-  before it that start a chat get the one conversation back, with their message in it.
-- **The web home** (`/p/<slug>`) is the profile's one conversation as a chat: the chat's own `Chat.svelte`, with a header of its
-  own floating over the messages, which scroll under it blurred. The header has the profile's
-  avatar, its name in a pill under it, and its tasks as small chips under the name, tasks waiting on
-  an answer first. A chip opens the task's sheet: its steps, its result, a box to tell it something
-  (`POST /api/p/<slug>/tasks/<id>/steer`, which reaches it as a message from that person), Stop,
-  and its own chat. The outbox's top item sits over the composer, with Reply (questions), Open (its
-  task) and a close button that marks it handled.
-- **The archive.** Once a profile has its one conversation, the sidebar shows only the home and the
-  profile's pages: its folders and chats from before move to the archive (`/p/<slug>/archive`, in
-  Settings on the web and in the app, `ArchiveView.swift`), which lists the folders and the chats
-  outside them. Search in the sidebar still finds both.
+  the question and marks its outbox item handled; the result reports as usual when that work ends.
+  People can also answer on the task's sheet, where the box that steers a working task sends a
+  waiting one its answer (`steerTask`).
+- **On the new chat's page** (`/p/<slug>`, `TaskChips.svelte`) the profile's tasks are chips under
+  the greeting, whichever chat started them: those waiting on an answer first, in amber, then the
+  working ones. A chip opens the task's sheet (`TaskSheet.svelte`): its steps, its result, a box to
+  tell it something (`POST /api/p/<slug>/tasks/<id>/steer`, which reaches it as a message from that
+  person), Stop, and its own chat.
+- **One conversation per profile, and back.** In 0.7 each profile had a single conversation as its
+  home, with older chats read-only in an archive. Migration `0028` makes them all ordinary chats
+  again. The single one has a prompt that says it's the only one, so its next message builds the
+  prompt again.
 - After a restart, subagents that were working start again (their interrupted commands get the
   usual result). A deleted chat takes its subagents' conversations with it; subagents are hidden
   conversations, so they're also deleted after 30 idle days.
@@ -2735,8 +2721,7 @@ when they like, so an app asks each one what it serves.
   this JSON (`API_LEVEL` in `packages/web/src/lib/server/api.ts`). Signed in, it adds
   `capabilities`: what an app can show natively: `chats`, `notifications`, `transcript`, a
   profile's pages (`memory`, `automations`, `skills`, `profile`, `folders`, `images`), Live
-  Activities (`activities`), and the presence home (`home`: a profile's one conversation, its
-  outbox and its tasks, below). A change an app
+  Activities (`activities`), and the profile's tasks (`tasks`, below). A change an app
   would notice, to an endpoint below or to what it answers, raises the level, and an app shows
   natively only what a nolune's level and capabilities cover, the web page otherwise. Adding a
   field doesn't raise it: apps ignore what they don't know.
@@ -2767,13 +2752,10 @@ when they like, so an app asks each one what it serves.
   JSON already, under `/api/c/<id>/`.
 - **The bell.** `GET /api/notifications` lists it, with when the person last opened it; dismissing,
   clearing and marking it seen were JSON already.
-- **The presence home** (`home`). `GET /api/p/<slug>/main` is the profile's one conversation, made
-  the first time it's asked for (409 with no models set up); read and write it as any chat. Chats
-  from before it come with `readOnly`, and the main one with `main`, which the chat list leaves out.
-  `GET /api/p/<slug>/outbox` is what the avatar says (`top`) and what waits behind it (`rest`);
-  `POST /api/notifications/<id>/handled` takes one out for everyone. `GET /api/p/<slug>/tasks`
-  lists the profile's tasks, with `/steer` (`{ text }`) and `/stop` on one. `/api/events` says
-  `notifications` and `tasks` when they change.
+- **Tasks** (`tasks`). `GET /api/p/<slug>/tasks` lists the profile's tasks, with `/steer`
+  (`{ text }`) and `/stop` on one, and `/api/events` says `tasks` when they change. Apps from 0.7
+  show their one-conversation home only on a nolune that lists `home`, which none does anymore, so
+  they go back to the chat list.
 - **A chat's transcript** comes built, so an app doesn't group steps into replies itself:
   `GET /api/c/<id>/transcript` is a chat's event stream like `/events`, whose snapshot carries the
   transcript (`entries`, as `buildTranscript` makes them, and `results`, the commands' output by
@@ -2884,17 +2866,13 @@ rather than chrome of their own, and controls of their own that float over conte
   - **The sidebar** (`SidebarView.swift`) is the web sidebar's: a new chat, the profile's pages,
     its folders with their chats, its other chats a page at a time with a spinner on the ones
     nolune works in, and search through all of them. A chat renames, moves and deletes from a
-    swipe or its menu. With a home, folders and chats leave it for Settings → Archive
-    (`ArchiveView.swift`), as on the web; search still lists them. The toolbar switches profiles, opens the bell, and has the account menu.
+    swipe or its menu. The toolbar switches profiles, opens the bell, and has the account menu.
     The profiles' assistants are drawn as the web draws them: `scripts/ios-avatars.ts` turns the
     glyphs in `packages/core/src/avatars.ts` and their colors into Swift (`Avatars.swift`), and a
     test keeps it current.
-  - **The home** (`HomeView.swift`), on a nolune with one (`home`), is the web home's: the one
-    conversation as a chat (`ChatView` in its home mode), the profile's avatar in the bar, its name
-    and task chips floating over the top of the messages on a blur, and the outbox's top item over
-    the composer. A task opens in a sheet (`TaskSheet.swift`) with its steps, result, a box to
-    steer it, its own chat and Stop. It's where the app opens, the sidebar's first row (Home);
-    chats from before are History, read-only, with a way home.
+  - **Tasks** (`TaskChips.swift`), on a nolune that lists them (`tasks`), are chips under the new
+    chat's greeting, as on the web. One opens in a sheet (`TaskSheet.swift`) with its steps, result,
+    a box to steer it or answer it, its own chat and Stop.
   - **A chat** (`ChatView.swift`) follows `/api/c/<id>/transcript` (`Conversation.swift`, keeping
     it as the page keeps its ChatState: `Transcript.swift`). Replies are Markdown, read in blocks
     as `marked` reads them (`Markdown.swift`: paragraphs, headings, lists and tasks, quotes, rules,

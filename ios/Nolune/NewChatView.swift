@@ -3,12 +3,13 @@ import SwiftUI
 /**
  * A new chat (#136): a greeting for the time of day, the person's chips (made from the profile's
  * memory, or the general ones), and the composer, with the folder it starts in, its model and
- * reasoning, and how its commands run. Sending starts the chat with that message, then opens it.
+ * reasoning, and how its commands run. Under the greeting, what nolune works on now (TaskChips).
+ * Sending starts the chat with that message, then opens it.
  */
 struct NewChatView: View {
 	@Environment(\.palette) private var palette
 	@ObservedObject var family: Family
-	/// Opens the chat it started.
+	/// Opens the chat it started, or a task's.
 	let started: (String) -> Void
 	@StateObject private var attachments: Attachments
 	@State private var text = ""
@@ -45,6 +46,7 @@ struct NewChatView: View {
 				Text(verbatim: greeting)
 					.font(.title2.weight(.semibold))
 					.multilineTextAlignment(.center)
+				TaskChips(family: family, show: started)
 			}
 			.padding(.horizontal, 24)
 			.padding(.top, 80)
