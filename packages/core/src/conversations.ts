@@ -212,8 +212,6 @@ export function createConversation(
 		effort?: Effort;
 		title?: string;
 		hidden?: boolean;
-		/** The profile's one conversation: only mainConversation (main-conversation.ts) makes it. */
-		main?: boolean;
 		/** A folder of the profile: the chat starts in it, with its instructions and files. */
 		folderId?: string | null;
 		cacheTtl?: CacheTtl;
@@ -235,9 +233,7 @@ export function createConversation(
 		title: input.title ?? '',
 		...modelColumns(input),
 		effort: input.effort ?? 'medium',
-		systemPrompt: buildSystemPrompt(input.profile, folderContext, soul, tools, {
-			main: input.main
-		}),
+		systemPrompt: buildSystemPrompt(input.profile, folderContext, soul, tools),
 		folderId,
 		folderContext,
 		soul: soul.text,
@@ -247,8 +243,6 @@ export function createConversation(
 		cacheTtl: input.cacheTtl ?? '1h',
 		commandMode: input.commandMode ?? null,
 		hidden: input.hidden ?? false,
-		main: input.main ?? false,
-		readOnly: false,
 		learnedSeq: null,
 		createdBy: input.userId,
 		createdAt: now,
@@ -280,8 +274,6 @@ export function listConversations(
 			title: conversation.title,
 			presetName: conversation.presetName,
 			folderId: conversation.folderId,
-			main: conversation.main,
-			readOnly: conversation.readOnly,
 			updatedAt: conversation.updatedAt
 		})
 		.from(conversation)
@@ -523,7 +515,7 @@ export function rebuildSystemPrompt(
 ): Conversation {
 	const newTools = currentTools(conv, profile.slug);
 	const tools = newTools ?? toolsFor(conv);
-	const systemPrompt = buildSystemPrompt(profile, folderContext, soul, tools, { main: conv.main });
+	const systemPrompt = buildSystemPrompt(profile, folderContext, soul, tools);
 	const same =
 		!newTools &&
 		systemPrompt === conv.systemPrompt &&

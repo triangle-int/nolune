@@ -239,8 +239,6 @@ struct Reply: Decodable, Equatable {
 	let models: [String]
 	/// Still being written.
 	let live: Bool
-	/// When its last saved part was written, in ms; 0 while none is, nil from an older nolune.
-	let at: Double?
 
 	/// Its words, for copying.
 	var text: String {

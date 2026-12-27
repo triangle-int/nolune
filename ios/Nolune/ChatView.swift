@@ -14,17 +14,6 @@ struct ChatView: View {
 	let open: (URL) -> Bool
 	/// The chat was deleted from its menu.
 	let deleted: () -> Void
-	/// Opens the profile's home, from a chat that's history now.
-	var goHome: () -> Void = {}
-	/// The profile's home, for its one conversation (HomeView): the avatar in the bar, the name and
-	/// tasks floating over the top of the messages, and the outbox over the composer.
-	var home: Home?
-
-	struct Home {
-		let avatar: AnyView
-		let top: AnyView
-		let dock: AnyView
-	}
 	@State private var preferences = Preferences()
 	@State private var following = true
 	@State private var away = false
@@ -39,17 +28,12 @@ struct ChatView: View {
 
 	private static let bottom = "bottom"
 
-	init(id: String, family: Family, open: @escaping (URL) -> Bool, deleted: @escaping () -> Void, goHome: @escaping () -> Void = {}, home: Home? = nil) {
-		self.home = home
+	init(id: String, family: Family, open: @escaping (URL) -> Bool, deleted: @escaping () -> Void) {
 		_family = ObservedObject(wrappedValue: family)
 		_chat = StateObject(wrappedValue: Conversation(id: id, slug: family.slug ?? "", client: family.client))
 		self.open = open
 		self.deleted = deleted
-		self.goHome = goHome
 	}
-
-	/// A chat from before the profile's one conversation: to read, not to write in.
-	private var readOnly: Bool { family.chat(chat.id)?.isReadOnly == true }
 
 	private var context: ChatContext {
 		ChatContext(
@@ -141,39 +125,18 @@ struct ChatView: View {
 				}
 			}
 			.safeAreaInset(edge: .bottom, spacing: 0) {
-				if readOnly {
-					HistoryNote(goHome: goHome)
-				} else {
-					VStack(spacing: 0) {
-						if let home {
-							home.dock
-						}
-						ChatComposer(chat: chat, family: family) {
-							following = true
-							proxy.scrollTo(Self.bottom, anchor: .bottom)
-						}
-					}
-				}
-			}
-			// The home's name and tasks: the messages scroll under them, blurred.
-			.safeAreaInset(edge: .top, spacing: 0) {
-				if let home {
-					home.top
+				ChatComposer(chat: chat, family: family) {
+					following = true
+					proxy.scrollTo(Self.bottom, anchor: .bottom)
 				}
 			}
 		}
 		.environment(\.noluneClient, family.client)
 		.environment(\.openURL, OpenURLAction { url in route(url) })
-		.navigationTitle(home == nil ? title : "")
+		.navigationTitle(title)
 		.toolbar {
-			if let home {
-				ToolbarItem(placement: .principal) { home.avatar }
-			}
-			if home == nil {
-				ToolbarItem(placement: .primaryAction) { menu }
-			}
+			ToolbarItem(placement: .primaryAction) { menu }
 		}
-		.modifier(HomeBar(home: home != nil))
 		.sheet(item: $preview) { item in
 			MediaPreview(item: item)
 		}
@@ -210,15 +173,13 @@ struct ChatView: View {
 
 	private var menu: some View {
 		Menu {
-			if home == nil {
-				Button {
-					newTitle = chat.state.title
-					renaming = true
-				} label: {
-					Label("Rename", systemImage: "pencil")
-				}
+			Button {
+				newTitle = chat.state.title
+				renaming = true
+			} label: {
+				Label("Rename", systemImage: "pencil")
 			}
-			if home == nil, let summary = family.chat(chat.id) {
+			if let summary = family.chat(chat.id) {
 				Menu {
 					if summary.folderId != nil {
 						Button("No folder") { Task { await family.move(summary, to: nil) } }
@@ -235,13 +196,11 @@ struct ChatView: View {
 					Text("Context \(Tokens.format(usage.prompt + usage.output)) / \(Tokens.format(window))")
 				}
 			}
-			if home == nil {
-				Divider()
-				Button(role: .destructive) {
-					deleting = true
-				} label: {
-					Label("Delete", systemImage: "trash")
-				}
+			Divider()
+			Button(role: .destructive) {
+				deleting = true
+			} label: {
+				Label("Delete", systemImage: "trash")
 			}
 		} label: {
 			Image(systemName: "ellipsis.circle")
@@ -259,21 +218,6 @@ struct ChatView: View {
 			return .handled
 		}
 		return open(url) ? .handled : .systemAction
-	}
-}
-
-/// On the home, the bar is see-through: the name under it floats over the messages instead.
-private struct HomeBar: ViewModifier {
-	let home: Bool
-
-	func body(content: Content) -> some View {
-		if home {
-			content
-				.navigationBarTitleDisplayMode(.inline)
-				.toolbarBackground(.hidden, for: .navigationBar)
-		} else {
-			content
-		}
 	}
 }
 
@@ -843,26 +787,5 @@ private struct ChatTail: View {
 	static func typing(_ names: [String]) -> String {
 		let list = ListFormatter.localizedString(byJoining: names)
 		return names.count == 1 ? String(localized: "\(list) is typing") : String(localized: "\(list) are typing")
-	}
-}
-
-/// Under a chat from before the one conversation, in place of the composer.
-private struct HistoryNote: View {
-	@Environment(\.palette) private var palette
-	let goHome: () -> Void
-
-	var body: some View {
-		VStack(spacing: 10) {
-			Text("This chat is from before. Read it here, and talk to nolune at home.")
-				.font(.subheadline)
-				.foregroundStyle(palette.mutedForeground)
-				.multilineTextAlignment(.center)
-			Button("Go home", action: goHome)
-				.buttonStyle(RoundButtonStyle(prominent: true))
-		}
-		.padding(16)
-		.frame(maxWidth: .infinity)
-		.background(palette.background)
-		.overlay(alignment: .top) { Divider() }
 	}
 }

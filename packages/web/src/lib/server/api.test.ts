@@ -71,7 +71,7 @@ describe('/api/version', () => {
 				'folders',
 				'images',
 				'activities',
-				'home'
+				'tasks'
 			]
 		});
 	});

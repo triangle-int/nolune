@@ -153,14 +153,6 @@ export const de: Messages = {
 
 	units: { bytes: 'B', kilobytes: 'KB', megabytes: 'MB' },
 
-	archive: {
-		title: 'Archiv',
-		description:
-			'Ordner und Chats aus der Zeit vor der einen Unterhaltung. Die Suche in der Seitenleiste findet sie auch.',
-		chats: 'Chats',
-		empty: 'Noch nichts archiviert.',
-		chatCount: (n: number) => p(n, { one: `${n} Chat`, other: `${n} Chats` })
-	},
 	settings: {
 		title: 'Einstellungen',
 		description: 'Dein Name und Bild, und wie nolune auf diesem Gerät aussieht.',
@@ -182,9 +174,7 @@ export const de: Messages = {
 		soundsHint:
 			'Leise Töne, wo sich nolune von selbst bewegt, etwa bei der Begrüßung eines neuen Profils.',
 		logOut: 'Abmelden',
-		deviceOnly: 'Diese Einstellungen werden nur auf diesem Gerät gespeichert.',
-		archive: 'Archiv',
-		archiveHint: 'Ordner und alte Chats'
+		deviceOnly: 'Diese Einstellungen werden nur auf diesem Gerät gespeichert.'
 	},
 
 	account: {
@@ -265,9 +255,6 @@ export const de: Messages = {
 		folders: 'Ordner',
 		newFolder: 'Neuer Ordner',
 		chats: 'Chats',
-		home: 'Start',
-		history: 'Verlauf',
-		noHistory: 'Chats von vor dem einen Gespräch erscheinen hier.',
 		working: ', arbeitet',
 		showChats: (folder: string) => `Chats in ${folder} anzeigen`,
 		hideChats: (folder: string) => `Chats in ${folder} ausblenden`,
@@ -455,53 +442,33 @@ export const de: Messages = {
 		labelUnrestricted: 'Befehle: uneingeschränkt'
 	},
 
-	presence: {
-		placeholder: 'Schreib nolune',
-		placeholderRunning: 'Füg etwas hinzu, während nolune arbeitet…',
-		send: 'Senden',
+	tasks: {
+		more: (n: number) => `+${n} weitere`,
 		sendFailed: 'Das ging nicht raus. Versuch es noch mal.',
-		thinking: 'Denkt nach…',
-		conversation: 'Ganzes Gespräch',
-		tasksRunning: (n: number) => p(n, { one: `${n} Aufgabe läuft`, other: `${n} Aufgaben laufen` }),
-		moreTasks: (n: number) => `+${n} weitere`,
-		showMore: 'Mehr zeigen',
-		showLess: 'Weniger zeigen',
-		gotIt: 'Verstanden',
-		open: 'Öffnen',
-		reply: 'Antworten',
-		kinds: {
-			question: 'Eine Frage',
-			failure: 'Etwas ist schiefgegangen',
-			result: 'Fertig',
-			update: 'Neuigkeit'
+		statuses: {
+			pending: 'Startet',
+			running: 'Arbeitet',
+			stopping: 'Wird gestoppt',
+			done: 'Fertig',
+			failed: 'Fehlgeschlagen',
+			stopped: 'Gestoppt'
 		},
-		task: {
-			statuses: {
-				pending: 'Startet',
-				running: 'Arbeitet',
-				stopping: 'Wird gestoppt',
-				done: 'Fertig',
-				failed: 'Fehlgeschlagen',
-				stopped: 'Gestoppt'
-			},
-			started: (ago: string) => `gestartet ${ago}`,
-			from: (chat: string) => `aus ${chat}`,
-			noSteps: 'Noch keine Schritte.',
-			result: 'Ergebnis',
-			steer: 'Sag dieser Aufgabe etwas',
-			steerPlaceholder: 'Sag dieser Aufgabe etwas, z. B. „nur Ökostrom“',
-			steered: 'Gesendet. Sie liest es beim nächsten Schritt.',
-			stop: 'Stoppen',
-			details: 'Details zeigen',
-			/** A task that asked people something (`nolune agent ask`) and waits for the answer. */
-			waiting: 'Wartet auf dich',
-			asks: 'Die Frage',
-			answerPlaceholder: 'Hier antworten',
-			answered: 'Gesendet. Sie macht mit deiner Antwort weiter.'
-		},
-		history: 'Dieser Chat ist von früher. Lies ihn hier, und sprich zu Hause mit nolune.',
-		goHome: 'Nach Hause'
+		started: (ago: string) => `gestartet ${ago}`,
+		from: (chat: string) => `aus ${chat}`,
+		noSteps: 'Noch keine Schritte.',
+		result: 'Ergebnis',
+		steer: 'Sag dieser Aufgabe etwas',
+		steerPlaceholder: 'Sag dieser Aufgabe etwas, z. B. „nur Ökostrom“',
+		steered: 'Gesendet. Sie liest es beim nächsten Schritt.',
+		stop: 'Stoppen',
+		details: 'Details zeigen',
+		/** A task that asked people something (`nolune agent ask`) and waits for the answer. */
+		waiting: 'Wartet auf dich',
+		asks: 'Die Frage',
+		answerPlaceholder: 'Hier antworten',
+		answered: 'Gesendet. Sie macht mit deiner Antwort weiter.'
 	},
+
 	newChat: {
 		greetings: {
 			morning: [

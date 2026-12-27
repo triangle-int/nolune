@@ -52,8 +52,7 @@ struct MainView: View {
 		}
 		.task {
 			await family.start()
-			// The home is where nolune is, on an iPhone too.
-			if sizeClass == .regular || family.hasHome, selection == nil { selection = .newChat }
+			if sizeClass == .regular, selection == nil { selection = .newChat }
 			openPending()
 			ask()
 		}
@@ -75,7 +74,7 @@ struct MainView: View {
 		.onChange(of: family.slug) { _ in
 			// Another profile: a chat or folder that was open was the last one's.
 			switch selection {
-			case .chat?, .folder?: selection = sizeClass == .regular || family.hasHome ? .newChat : nil
+			case .chat?, .folder?: selection = sizeClass == .regular ? .newChat : nil
 			default: break
 			}
 		}
@@ -109,8 +108,6 @@ struct MainView: View {
 	@ViewBuilder private func screen(_ destination: Destination) -> some View {
 		let slug = family.slug ?? ""
 		switch destination {
-		case .newChat where family.hasHome:
-			home
 		case .newChat:
 			NewChatView(family: family, folder: newChatFolder) { id in
 				newChatFolder = nil
@@ -123,8 +120,7 @@ struct MainView: View {
 				id: id,
 				family: family,
 				open: { url in open(url, from: destination) },
-				deleted: { selection = sizeClass == .regular ? .newChat : nil },
-				goHome: { selection = .newChat }
+				deleted: { selection = sizeClass == .regular ? .newChat : nil }
 			)
 			.navigationBarTitleDisplayMode(.inline)
 		case .folder(let id) where family.can("folders"):
@@ -159,34 +155,9 @@ struct MainView: View {
 			web(page.path(in: slug), for: destination)
 				.navigationTitle(page.title)
 		case .settings:
-			SettingsView(family: family, show: { selection = $0 }, signOut: signOut)
+			SettingsView(family: family, signOut: signOut)
 		case .web(let path):
 			web(path, for: destination)
-		}
-	}
-
-	/// The profile's presence home (HomeView), once its one conversation has loaded.
-	@ViewBuilder private var home: some View {
-		if let main = family.mainChat {
-			HomeView(
-				family: family,
-				main: main,
-				show: { selection = $0 },
-				open: { url in open(url, from: .newChat) }
-			)
-			.navigationBarTitleDisplayMode(.inline)
-		} else if family.noModels {
-			Text("No models are set up yet. An admin can add one on the Models & keys page or with nolune preset add <model>.")
-				.foregroundStyle(palette.mutedForeground)
-				.multilineTextAlignment(.center)
-				.padding(24)
-				.frame(maxWidth: .infinity, maxHeight: .infinity)
-				.background(palette.background)
-		} else {
-			ProgressView()
-				.frame(maxWidth: .infinity, maxHeight: .infinity)
-				.background(palette.background)
-				.task { await family.reloadHome() }
 		}
 	}
 
@@ -223,8 +194,7 @@ struct MainView: View {
 		guard let question = model.takeQuestion() else { return }
 		Task {
 			if let chat = await family.startChat(Client.NewChat(text: question)) {
-				// A nolune with a home sends it to the one conversation: the home shows the answer.
-				selection = chat.isMain ? .newChat : .chat(chat.id)
+				selection = .chat(chat.id)
 			}
 		}
 	}

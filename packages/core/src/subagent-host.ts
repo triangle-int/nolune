@@ -147,7 +147,7 @@ export function stopConversation(conversationId: string, byName: string): void {
 /**
  * Someone in the profile tells a working task something from its sheet: it reads it at its next
  * step, or starts again if it was waiting. A task waiting on people's answer (`nolune agent ask`)
- * gets it as more work, which takes its question off the home.
+ * gets it as more work, which clears its question.
  */
 export function steerTask(
 	s: Pick<Subagent, 'parentId' | 'name'>,

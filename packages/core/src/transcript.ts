@@ -68,8 +68,6 @@ export interface Reply {
 	models: string[];
 	/** Still being written (the agent is running and this is the newest reply). */
 	live: boolean;
-	/** When its last saved part was written, in ms; 0 while none is (the presence home's "when"). */
-	at: number;
 }
 
 export type Entry =
@@ -155,8 +153,7 @@ export function buildTranscript(
 				usage: null,
 				stopReasons: [],
 				models: [],
-				live: false,
-				at: 0
+				live: false
 			};
 			entries.push(reply);
 		}
@@ -200,7 +197,6 @@ export function buildTranscript(
 		} else if (message.kind === 'assistant') {
 			const r = openReply();
 			r.messageIds.push(message.id);
-			r.at = message.createdAt;
 			r.usage = addUsage(r.usage, message.usage);
 			if (message.stopReason) r.stopReasons.push(message.stopReason);
 			if (message.model && r.models.at(-1) !== message.model) r.models.push(message.model);

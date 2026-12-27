@@ -243,8 +243,8 @@ export const OUTBOX_LIMIT = 20;
 
 /**
  * The profile's outbox as this user sees it: notifications nobody has handled yet and they did not
- * dismiss, ranked by kind (`OUTBOX_RANK`), newest first within a kind. The avatar says `top`, one
- * thing at a time; `rest` waits behind it.
+ * dismiss, ranked by kind (`OUTBOX_RANK`), newest first within a kind: `top` first, then
+ * `rest`.
  */
 export function outboxFor(
 	userId: string,

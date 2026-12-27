@@ -1,42 +1,49 @@
 <script lang="ts">
-	import { invalidate } from '$app/navigation';
-	import type { NotificationItem, Task } from '@nolune/core';
-	import type { Mood } from '$lib/components/AssistantAvatar.svelte';
-	import Chat from '$lib/components/Chat.svelte';
+	import { fade } from 'svelte/transition';
+	import AssistantAvatar from '$lib/components/AssistantAvatar.svelte';
+	import LucideIcon from '$lib/components/LucideIcon.svelte';
 	import PageHeader from '$lib/components/PageHeader.svelte';
 	import Rich from '$lib/components/Rich.svelte';
-	import HomeHeader from '$lib/components/presence/HomeHeader.svelte';
-	import OutboxCard from '$lib/components/presence/OutboxCard.svelte';
-	import TaskSheet from '$lib/components/presence/TaskSheet.svelte';
+	import TaskChips from '$lib/components/tasks/TaskChips.svelte';
+	import NewChatForm from '$lib/components/chat/NewChatForm.svelte';
+	import { greeting } from '$lib/greeting';
 	import { getI18n } from '$lib/i18n';
 
 	let { data } = $props();
 
 	const { m } = getI18n();
+	/** The profile's saved chips, until new ones made from its memory arrive. */
+	let suggestions = $derived(data.suggestions);
 	const slug = $derived(data.profile.slug);
-	const tasks = $derived(data.tasks as Task[]);
-	const top = $derived(data.outbox.top as NotificationItem | null);
-	let openTaskId = $state<string | null>(null);
-	const openTask = $derived(tasks.find((t) => t.id === openTaskId) ?? null);
+	const stale = $derived(data.suggestionsStale);
 
-	function mood(replying: boolean): Mood {
-		if (replying) return 'thinking';
-		if (top?.kind === 'question') return 'waiting';
-		if (top?.kind === 'failure') return 'blocked';
-		return tasks.some((t) => t.active) ? 'working' : 'idle';
-	}
+	$effect(() => {
+		if (!stale) return;
+		const controller = new AbortController();
+		fetch(`/api/p/${slug}/suggestions`, { signal: controller.signal })
+			.then((res) => (res.ok ? (res.json() as Promise<typeof data.suggestions>) : null))
+			.then((fresh) => {
+				if (fresh?.length) suggestions = fresh;
+			})
+			.catch(() => {
+				// Left the page, or offline: the saved ones stay.
+			});
+		return () => controller.abort();
+	});
 
-	/** Someone dealt with the outbox item: the next one comes up, for everyone in the profile. */
-	async function handled(item: NotificationItem) {
-		await fetch(`/api/notifications/${item.id}/handled`, { method: 'POST' }).catch(() => null);
-		await invalidate('nolune:notifications');
-	}
+	const firstName = $derived(data.user?.name.split(/\s+/)[0] ?? '');
+	// By the browser's clock: the server's renders the page, and hydrating fixes the text if the
+	// two are in different time zones.
+	const greetingText = $derived(
+		greeting(m.newChat.greetings, firstName, new Date().getHours(), data.greetingSeed)
+	);
 </script>
 
-{#if !data.main}
-	<PageHeader>
-		<span class="truncate text-lg font-medium">{data.profile.name}</span>
-	</PageHeader>
+<PageHeader>
+	<span class="truncate text-lg font-medium">{data.profile.name}</span>
+</PageHeader>
+
+{#if data.presets.length === 0}
 	<div class="flex flex-1 items-center justify-center p-6">
 		<p class="max-w-md text-center text-muted-foreground">
 			<Rich text={m.newChat.noModels}>
@@ -47,44 +54,66 @@
 		</p>
 	</div>
 {:else}
-	{#key data.main.conversation.id}
-		<Chat
-			conversation={data.main.conversation}
-			efforts={data.main.efforts}
-			presets={data.main.presets}
-			defaultPresetId={data.main.defaultPresetId}
-			me={data.user?.id ?? ''}
-			pictures={data.pictures}
-			folders={data.folders}
-			folderId={null}
-			avatar={data.profile.avatar}
-		>
-			{#snippet header(menu, replying)}
-				<HomeHeader
-					name={data.profile.name}
-					avatar={data.profile.avatar}
-					mood={mood(replying)}
-					{menu}
-					{tasks}
-					onopen={(task) => (openTaskId = task.id)}
-				/>
-			{/snippet}
-			{#snippet dock(focus)}
-				{#if top}
-					<OutboxCard
-						item={top}
-						canOpen={!!top.subagentId && tasks.some((t) => t.id === top.subagentId)}
-						onhandled={() => handled(top)}
-						onreply={() => {
-							void handled(top);
-							focus();
-						}}
-						onopen={() => (openTaskId = top.subagentId)}
-					/>
-				{/if}
-			{/snippet}
-		</Chat>
-	{/key}
+	<NewChatForm
+		slug={data.profile.slug}
+		presets={data.presets}
+		defaultPresetId={data.defaultPresetId}
+		efforts={data.efforts}
+		folders={data.folders}
+		folderId={data.folderId}
+		avatar={data.profile.avatar}
+		commandFallback={data.commandMode}
+		autofocus
+		class="flex min-h-0 flex-1 flex-col overflow-y-auto px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-4"
+	>
+		{#snippet header()}
+			<!-- Phones: greeting in the middle, composer at the bottom. Desktop: both centered. -->
+			<div class="flex-1"></div>
+			<!-- Named, so it glides here from a new profile's welcome. -->
+			<div class="mx-auto mb-5" style:view-transition-name="nolune-assistant">
+				<AssistantAvatar avatar={data.profile.avatar} mood="idle" size={64} class="block" />
+			</div>
+			<h1 class="text-center text-[28px] leading-tight font-normal tracking-tight">
+				{greetingText}
+			</h1>
+			<div class="mt-4 mb-4"><TaskChips slug={data.profile.slug} tasks={data.tasks} /></div>
+			<div class="flex-1 sm:hidden"></div>
+		{/snippet}
 
-	<TaskSheet {slug} task={openTask} onclose={() => (openTaskId = null)} />
+		{#snippet above(suggest)}
+			<div class="-mx-3 mb-3 no-scrollbar flex gap-2 overflow-x-auto px-3 sm:hidden">
+				{#each suggestions as s (s.label)}
+					<button
+						type="button"
+						onclick={() => suggest(s.text)}
+						in:fade={{ duration: 150 }}
+						class="flex shrink-0 items-center gap-2 rounded-full border px-3.5 py-2 text-sm hover:bg-muted"
+					>
+						<LucideIcon node={s.icon} class="size-4 text-muted-foreground" />
+						{s.label}
+					</button>
+				{/each}
+			</div>
+		{/snippet}
+
+		{#snippet below(suggest)}
+			<div class="mt-4 hidden flex-wrap justify-center gap-2 sm:flex">
+				{#each suggestions as s (s.label)}
+					<button
+						type="button"
+						onclick={() => suggest(s.text)}
+						in:fade={{ duration: 150 }}
+						class="flex items-center gap-2 rounded-full border px-3.5 py-2 text-sm text-muted-foreground hover:bg-muted hover:text-foreground"
+					>
+						<LucideIcon node={s.icon} class="size-4" />
+						{s.label}
+					</button>
+				{/each}
+			</div>
+		{/snippet}
+
+		{#snippet footer()}
+			<div class="hidden flex-[1.3] sm:block"></div>
+		{/snippet}
+	</NewChatForm>
 {/if}

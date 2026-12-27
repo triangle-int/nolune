@@ -118,7 +118,7 @@ export async function agentCommand(
 			}
 			io.log(
 				s.report
-					? `Its result goes to the profile's outbox when it's done, for people to see on the home: no need to watch it. Steer it while it works with \`nolune agent steer ${s.name} --prompt "..."\`.`
+					? `Its result goes to the profile's notifications when it's done: no need to watch it. Steer it while it works with \`nolune agent steer ${s.name} --prompt "..."\`.`
 					: `To be told when it's done, run \`nolune agent watch ${s.name}\` with run_in_background: its last message becomes that command's output. Steer it while it works with \`nolune agent steer ${s.name} --prompt "..."\`.`
 			);
 			return;
@@ -129,7 +129,7 @@ export async function agentCommand(
 			const question = await promptFrom(io, values.prompt, usage);
 			askPeople(parentId(io), question);
 			io.log(
-				"Asked. The question is on the profile's home now. End your turn here: their answer comes back to you as more work."
+				"Asked. The question is in the profile's notifications now. End your turn here: their answer comes back to you as more work."
 			);
 			return;
 		}
